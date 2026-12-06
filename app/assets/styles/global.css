@@ -14,6 +14,13 @@ body {
   height: 100%;
 }
 
+/* The app shell is exactly 100dvh and scrolls inside its own regions (page
+   content, sidebar). Locking the document prevents a stray second scrollbar
+   when anything (e.g. dev tooling overlays) pokes past the viewport. */
+html {
+  overflow: hidden;
+}
+
 /* Scrollbars follow color mode (Firefox: scrollbar-color; WebKit: pseudo-elements;
    Chromium/Safari: color-scheme hints the UA scrollbar) */
 html {
