@@ -39,7 +39,6 @@ export default defineNuxtConfig({
     optimizeDeps: {
       include: [
         'd3',
-        '@vue/devtools-core',
         '@vue/devtools-kit',
         '@immx2/portfolio-nav',
       ]
