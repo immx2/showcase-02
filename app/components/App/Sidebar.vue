@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { instances, volumes } from '~/data/analytics'
+
 const { open: openPalette } = useCommandPalette()
 const { isOpen, close } = useSidebar()
 
@@ -13,9 +15,18 @@ useEventListener('keydown', (e: KeyboardEvent) => {
     <div class="sidebar-header">
       <div class="sidebar-header-top">
         <span class="brand">
-          oxide-inspired
-          <span class="brand-slash" aria-hidden="true">/</span>
-          console
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="2.5" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/>
+              <rect x="2" y="9.5" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/>
+              <circle cx="4.5" cy="4.5" r="0.8" fill="currentColor"/>
+              <circle cx="4.5" cy="11.5" r="0.8" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-name">console</span>
+            <span class="brand-sub">oxide-inspired</span>
+          </span>
         </span>
         <button class="sidebar-close" aria-label="Close navigation" @click="close">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
@@ -43,7 +54,7 @@ useEventListener('keydown', (e: KeyboardEvent) => {
           <rect x="1" y="8" width="5" height="5" rx="1" fill="currentColor" opacity="0.8"/>
           <rect x="8" y="8" width="5" height="5" rx="1" fill="currentColor" opacity="0.8"/>
         </svg>
-        Overview
+        <span class="nav-label">Overview</span>
       </NuxtLink>
       <NuxtLink to="/instances" class="nav-item">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -52,14 +63,16 @@ useEventListener('keydown', (e: KeyboardEvent) => {
           <rect x="2.5" y="3" width="1.5" height="1" rx="0.3" fill="currentColor"/>
           <rect x="2.5" y="10.5" width="1.5" height="1" rx="0.3" fill="currentColor"/>
         </svg>
-        Instances
+        <span class="nav-label">Instances</span>
+        <span class="nav-count">{{ instances.length }}</span>
       </NuxtLink>
       <NuxtLink to="/storage" class="nav-item">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <ellipse cx="7" cy="3.5" rx="5" ry="1.6" stroke="currentColor" stroke-width="1.2"/>
           <path d="M2 3.5 L2 10 A5 1.6 0 0 0 12 10 L12 3.5" stroke="currentColor" stroke-width="1.2"/>
         </svg>
-        Storage
+        <span class="nav-label">Storage</span>
+        <span class="nav-count">{{ volumes.length }}</span>
       </NuxtLink>
     </nav>
 
@@ -146,26 +159,56 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 }
 
 .brand {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  font-family: var(--font-mono);
-  letter-spacing: 0.01em;
-  color: var(--color-text);
-  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.brand-slash {
+.brand-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
   color: var(--color-accent);
-  padding: 0 2px;
+  background: color-mix(in oklch, var(--color-accent) 14%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-accent) 40%, transparent);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.brand-name {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.brand-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-muted);
+  line-height: 1.2;
 }
 
 .cmd-hint {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  height: 32px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--color-bg);
   color: var(--color-text-muted);
   font-size: var(--text-xs);
@@ -177,7 +220,13 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 
 .cmd-hint:hover {
   background: var(--color-surface-2);
+  border-color: var(--color-border);
   color: var(--color-text);
+}
+
+.cmd-hint:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
 }
 
 .cmd-hint span {
@@ -206,12 +255,13 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
   height: 32px;
   padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   text-decoration: none;
   font-size: var(--text-sm);
   font-weight: 500;
@@ -224,9 +274,45 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   color: var(--color-text);
 }
 
+.nav-label { flex: 1; }
+
+.nav-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  line-height: 1.5;
+}
+
 .nav-item.router-link-exact-active {
   background: var(--color-active-bg);
   color: var(--color-active-text);
+}
+
+/* Accent marker on the active route */
+.nav-item.router-link-exact-active::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--space-3));
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--color-accent);
+}
+
+.nav-item.router-link-exact-active svg { color: var(--color-accent); }
+
+.nav-item.router-link-exact-active .nav-count {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.nav-item:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
 }
 
 /* ── Spacer ───────────────────────────────────────────────── */
