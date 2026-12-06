@@ -14,6 +14,15 @@ watch(
   { immediate: true },
 )
 
+// Settings drive html attributes (SSR-rendered from the settings cookie).
+const { settings } = useSettings()
+useHead({
+  htmlAttrs: {
+    'data-density': computed(() => settings.value.density),
+    'data-motion': computed(() => (settings.value.reduceMotion ? 'reduced' : undefined)),
+  },
+})
+
 const route = useRoute()
 const { isOpen: sidebarOpen, toggle: toggleSidebar, close: closeSidebar } = useSidebar()
 const { open: openPalette } = useCommandPalette()
@@ -60,6 +69,7 @@ watch(sidebarOpen, (open) => {
     <AppToast />
     <AppTooltip />
     <AppCommandPalette />
+    <AppSettings />
     <AppDrawer />
   </div>
 </template>

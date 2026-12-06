@@ -71,6 +71,7 @@ export function useDashboard() {
   // useState provides SSR-safe singletons: same key → same ref across all callers
   const period = useState<Period>('dashboard.period', () => '30d')
   const isLive = useState<boolean>('dashboard.isLive', () => false)
+  const { settings } = useSettings()
 
   const {
     selectedProject,
@@ -109,7 +110,7 @@ export function useDashboard() {
         diskIops: Math.round(newDisk),
       })
       triggerRef(liveSamples)
-    }, 3000)
+    }, settings.value.liveIntervalMs)
   }
 
   function stopLive() {

@@ -89,22 +89,44 @@
   opacity: 0;
 }
 
-/* ── palette (App/CommandPalette.vue) ────────────────────────────────────── */
+/* ── palette + settings (App/CommandPalette.vue, App/Settings.vue) ────────────────────────────────────── */
 
-.palette-enter-active {
+.palette-enter-active,
+.settings-enter-active {
   transition: opacity var(--motion-panel-enter),
             transform var(--motion-panel-enter);
 }
 
-.palette-leave-active {
+.palette-leave-active,
+.settings-leave-active {
   transition: opacity var(--motion-panel-leave),
             transform var(--motion-panel-leave);
 }
 
 .palette-enter-from,
-.palette-leave-to {
+.palette-leave-to,
+.settings-enter-from,
+.settings-leave-to {
   opacity: 0;
   transform: scale(0.97) translateY(-8px);
+}
+
+/* ── menu (App/UserMenu.vue) ─────────────────────────────────────────────── */
+
+.menu-enter-active {
+  transition: opacity var(--motion-panel-enter),
+            transform var(--motion-panel-enter);
+}
+
+.menu-leave-active {
+  transition: opacity var(--motion-panel-leave),
+            transform var(--motion-panel-leave);
+}
+
+.menu-enter-from,
+.menu-leave-to {
+  opacity: 0;
+  transform: scale(0.97) translateY(6px);
 }
 
 /* ── skel-swap (MountSwap.vue) ───────────────────────────────────────────── */

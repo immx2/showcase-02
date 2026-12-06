@@ -90,6 +90,11 @@
 .table-wrap td:first-child { padding-left: var(--space-5); }
 .table-wrap td:last-child  { padding-right: var(--space-5); }
 
+/* Settings → Table density */
+html[data-density="compact"] .table-wrap td {
+  padding-block: var(--space-1);
+}
+
 /* ── Cell utilities ────────────────────────────────────────────────────── */
 
 .table-wrap .td-mono {

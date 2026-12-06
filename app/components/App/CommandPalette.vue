@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { instances, type Instance } from '~/data/analytics'
 
-const { isOpen, close } = useCommandPalette()
+const { isOpen, initialQuery, close } = useCommandPalette()
 const { period, toggleLive } = useDashboard()
 const { openInstance } = useAppDrawer()
 const { toggle: toggleView } = useInstancesView()
 const colorMode = useColorMode()
+const { open: openSettings } = useSettings()
 
 const query = ref('')
 const activeIndex = ref(0)
@@ -14,7 +15,7 @@ const inputRef = ref<HTMLInputElement>()
 // Auto-focus + reset on open
 watch(isOpen, async (v) => {
   if (v) {
-    query.value = ''
+    query.value = initialQuery.value
     activeIndex.value = 0
     await nextTick()
     inputRef.value?.focus()
@@ -34,8 +35,7 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 
   if (!isOpen.value && !inInput && e.key === '?') {
     e.preventDefault()
-    useCommandPalette().open()
-    nextTick(() => { query.value = '?' })
+    useCommandPalette().openWith('?')
     return
   }
 
@@ -50,7 +50,8 @@ const showShortcuts = computed(() => query.value.trim() === '?')
 const SHORTCUTS = [
   { keys: ['Ctrl+K'], desc: 'Open command palette' },
   { keys: ['?'], desc: 'Show keyboard shortcuts' },
-  { keys: ['Esc'], desc: 'Close palette / drawer' },
+  { keys: [','], desc: 'Open settings' },
+  { keys: ['Esc'], desc: 'Close palette / drawer / settings' },
   { keys: ['L'], desc: 'Toggle live mode' },
   { keys: ['R'], desc: 'Toggle rack / table view' },
   { keys: ['←', '→'], desc: 'Change time period' },
@@ -74,7 +75,7 @@ const ALL_ACTIONS = computed<ActionItem[]>(() => [
   { id: 'live',       label: 'Toggle live mode',         hint: 'L',   category: 'Navigation', action: () => { toggleLive();          close() } },
   { id: 'mode-light', label: 'Color mode: Light',                     category: 'Appearance', action: () => { colorMode.preference = 'light';  close() } },
   { id: 'mode-dark',  label: 'Color mode: Dark',                      category: 'Appearance', action: () => { colorMode.preference = 'dark';   close() } },
-  { id: 'mode-auto',  label: 'Color mode: Auto',                      category: 'Appearance', action: () => { colorMode.preference = 'system'; close() } },
+  { id: 'settings',   label: 'Open settings',            hint: ',',   category: 'Appearance', action: () => { close(); openSettings() } },
 ])
 
 const q = computed(() => query.value.toLowerCase().trim())

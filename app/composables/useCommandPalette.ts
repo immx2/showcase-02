@@ -1,9 +1,18 @@
 export function useCommandPalette() {
   const isOpen = useState<boolean>('command-palette.isOpen', () => false)
+  /** Query the palette starts with on open (e.g. '?' for the shortcuts view). */
+  const initialQuery = useState<string>('command-palette.initialQuery', () => '')
 
-  function open() { isOpen.value = true }
+  function open() { openWith('') }
+  function openWith(query: string) {
+    initialQuery.value = query
+    isOpen.value = true
+  }
   function close() { isOpen.value = false }
-  function toggle() { isOpen.value = !isOpen.value }
+  function toggle() {
+    if (isOpen.value) close()
+    else open()
+  }
 
-  return { isOpen, open, close, toggle }
+  return { isOpen, initialQuery, open, openWith, close, toggle }
 }

@@ -65,14 +65,9 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 
     <div class="sidebar-spacer" aria-hidden="true" />
 
-    <!-- Footer: color mode + user -->
+    <!-- Footer: account menu (settings, shortcuts, sign out) -->
     <div class="sidebar-footer">
-      <SidebarModePicker />
-
-      <button class="user-btn" aria-label="Account">
-        <span class="user-avatar" aria-hidden="true">A</span>
-        <span class="user-name">admin@oxide</span>
-      </button>
+      <AppUserMenu />
     </div>
   </aside>
 </template>
@@ -248,50 +243,5 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   flex-direction: column;
   gap: var(--space-2);
   border-top: 1px solid var(--color-border-subtle);
-}
-
-.user-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-2);
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  width: 100%;
-  transition: background var(--motion-interactive), color var(--motion-interactive);
-}
-
-.user-btn:hover {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-
-.user-avatar {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--color-accent);
-  color: var(--color-bg);
-  font-size: 10px;
-  font-weight: 700;
-  font-family: var(--font-mono);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.user-name {
-  font-size: var(--text-xs);
-  font-family: var(--font-mono);
-  flex: 1;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 </style>

@@ -103,3 +103,32 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Settings → Motion: Reduced. Mirrors the media query above for users whose OS
+   does not request reduced motion — keep the two blocks in sync. */
+html[data-motion="reduced"] {
+  --motion-interactive:  0ms;
+  --motion-panel-enter:  0ms;
+  --motion-panel-leave:  0ms;
+  --motion-page:         0ms;
+  --motion-tooltip:      0ms;
+  --motion-view-leave:   0ms;
+  --motion-toast-enter:  0ms;
+  --motion-toast-leave:  0ms;
+  --motion-mount-leave:  0ms;
+  --motion-mount-enter:  0ms;
+  --motion-chart-draw:    0ms;
+  --motion-chart-morph:   0ms;
+  --motion-chart-stagger: 0ms;
+}
+
+html[data-motion="reduced"] .card-enter {
+  animation: none;
+}
+
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}

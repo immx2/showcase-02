@@ -41,6 +41,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - `useAppDrawer` — `'app-drawer'` discriminated union `{ type: 'instance' | 'volume'; item }` or `null`
 - `useInstancesView` — `'instances.view'` `'table' | 'rack'`
 - `useSidebar` — `'sidebar.isOpen'`
+- `useSettings` — `'settings'` (`density`, `reduceMotion`, `liveIntervalMs`; persisted to the `showcase-settings` cookie so SSR renders `html[data-density]` / `html[data-motion="reduced"]`) and `'settings.isOpen'`
 
 **Generic table composable**:
 - `useTableState<TItem, TSortKey>(source, options)` — shared sort + project-filter logic used internally by `useDashboard` (instances) and `useStorage` (volumes). Returns `{ selectedProject, sortKey, sortDir, filtered, toggleSort }`. Each call creates isolated `ref` state (not shared between callers).
@@ -55,7 +56,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 ### CSS
 - Token-first: always reach for `--space-*`, `--radius-*`, `--motion-*`, `--z-*`, `--chart-*`, `--font-mono` before hardcoding values
 - Colors live in `colors.css` — `--color-status-*` for instance states, `--color-positive/negative` for trends, `--color-scrim` for overlays, `--color-brush` for the ChartLine minimap brush
-- Color mode handled by `@nuxtjs/color-mode` (with `dataValue: 'color-mode'`). Dark mode is the "home" aesthetic (Oxide-adjacent dark teal-black)
+- Color mode handled by `@nuxtjs/color-mode` (with `dataValue: 'color-mode'`). Dark mode is the "home" aesthetic (Oxide-adjacent dark teal-black). There is no "auto" choice in the UI: the preference stays `system` until the user picks Light or Dark in Settings, and the picker shows the resolved mode (`colorMode.value`)
 - All component styles in `<style scoped>`, no Tailwind, no CSS-in-JS
 - Use `var(--font-mono)` for all technical values: IPs, IDs, percentages, sizes, timestamps
 
@@ -116,10 +117,14 @@ Registered via `useEventListener` in `App/CommandPalette.vue` (Ctrl+K, ?) and `i
 |-----|--------|
 | `Ctrl/⌘ K` | Open command palette |
 | `?` | Shortcuts overlay (inside palette) |
+| `,` | Open settings |
 | `Esc` | Close palette / drawer |
 | `L` | Toggle live mode |
 | `R` | Toggle rack / table view |
 | `←` `→` | Change time period |
+
+### Settings
+`App/Settings.vue` (`<AppSettings>`, mounted in `app.vue`) is a modal opened from the account menu (`App/UserMenu.vue`, the sidebar footer's user button), the palette ("Open settings"), or `,`. Controls use `<BaseSegmented v-model>` (generic, `defineModel`). Settings: theme (Light/Dark), table density (`html[data-density="compact"]` in `tables.css`), motion (`html[data-motion="reduced"]` in `animations.css` — mirrors the `prefers-reduced-motion` block, keep in sync), live refresh interval (read by `useDashboard.startLive`; changing it restarts a running timer).
 
 ### Toast notifications
 `useToast().addToast(message, type, duration?)` from any component. `App/Toast.vue` (`<AppToast>`) is mounted in `app.vue` via `<Teleport to="body">`.
@@ -214,7 +219,6 @@ Subdirectory names are prepended to the component name: `Chart/Bar.vue` → `<Ch
 | `Chart/` | Chart primitives | `Chart/Bar.vue` → `<ChartBar>` |
 | `Dashboard/` | Dashboard composites | `Dashboard/Header.vue` → `<DashboardHeader>` |
 | `Instance/` | Instance UI | `Instance/Table.vue` → `<InstanceTable>` |
-| `Sidebar/` | Sidebar UI | `Sidebar/ModePicker.vue` → `<SidebarModePicker>` |
 | `Storage/` | Storage UI | `Storage/Table.vue` → `<StorageTable>` |
 | `Tt/` | Tooltip primitives | `Tt/Row.vue` → `<TtRow>` |
 | root | Shared utilities | `StatusBadge.vue` → `<StatusBadge>` |

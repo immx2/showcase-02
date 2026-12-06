@@ -142,7 +142,7 @@ D3 creates scales, axes, shapes, and layouts. Vue renders the SVG. Chart compone
 app/
   app.vue                      App shell
   components/
-    App/                       CommandPalette, Drawer, Sidebar, Toast, Tooltip
+    App/                       CommandPalette, Drawer, Settings, Sidebar, Toast, Tooltip, UserMenu
     base/                      Button, Card, Drawer (+ parts), Scrim, Skeleton,
                                PageContent, PageHeader, SectionHeader, TableWrap
     Card/                      Chart, Kpi, StorageBreakdown
@@ -153,7 +153,6 @@ app/
                                TooltipContent, ViewToggle
     Storage/                   Table, DrawerContent, SectionCharts,
                                SectionKpis, SectionVolumes
-    Sidebar/ModePicker.vue     Color mode picker
     Tt/                        Tooltip content primitives
     MountSwap.vue              Skeleton-to-content swap
     ProjectFilter.vue
