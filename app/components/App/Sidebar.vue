@@ -16,11 +16,10 @@ useEventListener('keydown', (e: KeyboardEvent) => {
       <div class="sidebar-header-top">
         <span class="brand">
           <span class="brand-mark" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <rect x="2" y="2.5" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/>
-              <rect x="2" y="9.5" width="12" height="4" rx="1" stroke="currentColor" stroke-width="1.3"/>
-              <circle cx="4.5" cy="4.5" r="0.8" fill="currentColor"/>
-              <circle cx="4.5" cy="11.5" r="0.8" fill="currentColor"/>
+            <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+              <path d="M8 1.5l6 3-6 3-6-3 6-3z" fill="currentColor"/>
+              <path d="M2 8l6 3 6-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M2 11.25l6 3 6-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
             </svg>
           </span>
           <span class="brand-text">
@@ -99,7 +98,14 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 
 /* ── Mobile drawer ───────────────────────────────────────── */
 
-.sidebar-header-top { display: block; }
+.sidebar-header-top {
+  display: block;
+
+  /* Full-bleed divider between brand and search (header padding is --space-3) */
+  margin-inline: calc(-1 * var(--space-3));
+  padding: 0 var(--space-3) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
 .sidebar-close { display: none; }
 
 @media (width <= 768px) {
@@ -169,13 +175,15 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   flex-shrink: 0;
   border-radius: var(--radius-lg);
-  color: var(--color-accent);
-  background: color-mix(in oklch, var(--color-accent) 14%, transparent);
-  border: 1px solid color-mix(in oklch, var(--color-accent) 40%, transparent);
+  color: var(--color-bg);
+  background: linear-gradient(145deg, var(--color-accent), color-mix(in oklch, var(--color-accent) 50%, var(--color-bg)));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 30%),
+    0 0 14px color-mix(in oklch, var(--color-accent) 30%, transparent);
 }
 
 .brand-text {
