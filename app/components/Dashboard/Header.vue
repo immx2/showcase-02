@@ -12,9 +12,9 @@ const emit = defineEmits<{
 }>()
 
 const periods: { value: Period; label: string }[] = [
-  { value: '7d',  label: '7 D'  },
-  { value: '30d', label: '30 D' },
-  { value: '90d', label: '90 D' },
+  { value: '7d',  label: '7D'  },
+  { value: '30d', label: '30D' },
+  { value: '90d', label: '90D' },
 ]
 </script>
 
@@ -43,16 +43,13 @@ const periods: { value: Period; label: string }[] = [
     </button>
     </TooltipTrigger>
 
-    <div class="period-pill" role="group" aria-label="Time period">
-      <button
-        v-for="p in periods"
-        :key="p.value"
-        :class="{ active: period === p.value }"
-        @click="emit('update:period', p.value)"
-      >
-        {{ p.label }}
-      </button>
-    </div>
+    <BaseSegmented
+      :model-value="period"
+      :options="periods"
+      size="md"
+      label="Time period"
+      @update:model-value="emit('update:period', $event)"
+    />
   </BasePageHeader>
 </template>
 
@@ -136,43 +133,5 @@ const periods: { value: Period; label: string }[] = [
   border-radius: 3px;
   opacity: 0.6;
   line-height: 1.4;
-}
-
-/* Period pill */
-.period-pill {
-  display: flex;
-  align-items: center;
-  height: 30px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  box-shadow: var(--shadow-sm);
-}
-
-.period-pill button {
-  height: 100%;
-  padding: 0 var(--space-4);
-  border: none;
-  background-color: var(--color-surface-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  font-family: var(--font-mono);
-  cursor: pointer;
-  transition: background var(--motion-interactive), color var(--motion-interactive);
-}
-
-.period-pill button + button {
-  border-left: 1px solid var(--color-border);
-}
-
-.period-pill button.active {
-  background: var(--color-surface);
-  color: var(--color-active-text);
-}
-
-.period-pill button:not(.active):hover {
-  background: var(--color-table-row);
-  color: var(--color-text);
 }
 </style>

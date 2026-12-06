@@ -4,10 +4,14 @@ interface Option {
   label: string
 }
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   options: Option[]
   label: string
-}>()
+  /** sm = 28px (settings, view toggle), md = 30px (matches header buttons). */
+  size?: 'sm' | 'md'
+}>(), {
+  size: 'sm',
+})
 
 const model = defineModel<T>({ required: true })
 
@@ -17,6 +21,7 @@ const activeIndex = computed(() => Math.max(props.options.findIndex(o => o.value
 <template>
   <div
     class="segmented"
+    :class="`segmented-${size}`"
     role="radiogroup"
     :aria-label="label"
     :style="{ '--active-index': activeIndex, '--count': options.length }"
@@ -48,6 +53,8 @@ const activeIndex = computed(() => Math.max(props.options.findIndex(o => o.value
 }
 
 /* Sliding indicator driven by --active-index / --count */
+.segmented-md { height: 30px; }
+
 .segmented::before {
   content: '';
   position: absolute;

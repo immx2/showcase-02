@@ -1,75 +1,27 @@
 <script setup lang="ts">
 const { instancesView } = useInstancesView()
+
+const options = [
+  { value: 'table' as const, label: 'Table' },
+  { value: 'rack' as const,  label: 'Rack' },
+]
 </script>
 
 <template>
-  <div class="view-toggle ui-surface" role="group" aria-label="View mode">
-    <button
-      :class="{ active: instancesView === 'table' }"
-      :aria-pressed="instancesView === 'table'"
-      title="Table view (R)"
-      @click="instancesView = 'table'"
-    >
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+  <BaseSegmented v-model="instancesView" :options="options" label="View mode" title="Switch view (R)">
+    <template #default="{ option }">
+      <svg v-if="option.value === 'table'" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
         <rect x="1" y="2" width="10" height="2" rx="0.5" fill="currentColor"/>
         <rect x="1" y="5" width="10" height="2" rx="0.5" fill="currentColor"/>
         <rect x="1" y="8" width="10" height="2" rx="0.5" fill="currentColor"/>
       </svg>
-      Table
-    </button>
-    <button
-      :class="{ active: instancesView === 'rack' }"
-      :aria-pressed="instancesView === 'rack'"
-      title="Rack view (R)"
-      @click="instancesView = 'rack'"
-    >
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <svg v-else width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
         <rect x="1" y="1" width="10" height="4" rx="1" stroke="currentColor" stroke-width="1.2"/>
         <rect x="1" y="7" width="10" height="4" rx="1" stroke="currentColor" stroke-width="1.2"/>
         <rect x="2.5" y="2.5" width="2" height="1" rx="0.3" fill="currentColor"/>
         <rect x="2.5" y="8.5" width="2" height="1" rx="0.3" fill="currentColor"/>
       </svg>
-      Rack
-    </button>
-  </div>
+      {{ option.label }}
+    </template>
+  </BaseSegmented>
 </template>
-
-<style scoped>
-.view-toggle {
-  display: flex;
-  align-items: center;
-  height: 28px;
-  overflow: hidden;
-}
-
-.view-toggle button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 100%;
-  padding: 0 var(--space-3);
-  border: none;
-  background-color: var(--color-surface-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  font-family: var(--font-mono);
-  cursor: pointer;
-  transition: background var(--motion-interactive), color var(--motion-interactive);
-  white-space: nowrap;
-}
-
-.view-toggle button + button {
-  border-left: 1px solid var(--color-border);
-}
-
-.view-toggle button.active {
-  background: var(--color-surface);
-  color: var(--color-active-text);
-}
-
-.view-toggle button:not(.active):hover {
-  background: var(--color-table-row);
-  color: var(--color-text);
-}
-</style>
