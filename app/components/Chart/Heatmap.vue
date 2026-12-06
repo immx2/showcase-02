@@ -71,7 +71,16 @@ const hourLabels = computed(() =>
 
 const { show: showTip, hide: hideTip } = useTooltip()
 
+// Hovered cell: its row/column labels light up
+const hovered = ref<{ day: number; hour: number } | null>(null)
+
+// "Less → More" legend swatches sampled from the same scale as the cells
+const legendSwatches = computed(() =>
+  [0, 0.25, 0.5, 0.75, 1].map(t => colorScale.value(t * maxCount.value)),
+)
+
 function onCellEnter(cell: (typeof cells.value)[0]) {
+  hovered.value = { day: cell.day, hour: cell.hour }
   const rect = containerRef.value?.getBoundingClientRect()
   if (!rect) return
   showTip({
@@ -86,6 +95,7 @@ function onCellEnter(cell: (typeof cells.value)[0]) {
 }
 
 function onCellLeave() {
+  hovered.value = null
   hideTip()
 }
 
@@ -97,6 +107,12 @@ onMounted(() => {
 
 <template>
   <div ref="containerRef" class="heatmap-wrap">
+    <div class="heat-legend" aria-hidden="true">
+      <span>Less</span>
+      <span v-for="(c, i) in legendSwatches" :key="i" class="swatch" :style="{ background: c }" />
+      <span>More</span>
+    </div>
+
     <svg :width="cw" :height="props.height">
       <g :transform="`translate(${margin.left},${margin.top})`">
         <text
@@ -107,6 +123,7 @@ onMounted(() => {
           text-anchor="end"
           dominant-baseline="central"
           class="day-label"
+          :class="{ active: hovered?.day === i }"
         >
           {{ label }}
         </text>
@@ -118,6 +135,7 @@ onMounted(() => {
           :y="height + 16"
           text-anchor="middle"
           class="hour-label"
+          :class="{ active: hovered && Math.floor(hovered.hour / 3) * 3 === h.hour }"
         >
           {{ h.label }}
         </text>
@@ -131,7 +149,7 @@ onMounted(() => {
           :height="cell.h"
           :fill="cell.fill"
           :opacity="appeared ? 1 : 0"
-          :rx="2"
+          :rx="3"
           class="heat-cell"
           :style="{ transitionDelay: `${(cell.day * 24 + cell.hour) * 2}ms` }"
           @mouseenter="onCellEnter(cell)"
@@ -162,8 +180,38 @@ onMounted(() => {
 }
 
 .heat-cell:hover {
-  stroke: var(--color-text);
-  stroke-width: 1;
+  stroke: var(--color-accent);
+  stroke-width: 1.5;
 }
+
+.day-label.active,
+.hour-label.active {
+  fill: var(--color-text);
+}
+
+.day-label,
+.hour-label {
+  transition: fill var(--motion-interactive);
+}
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  padding-bottom: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.heat-legend .swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.heat-legend span:first-child { margin-right: var(--space-1); }
+.heat-legend span:last-child  { margin-left: var(--space-1); }
 
 </style>

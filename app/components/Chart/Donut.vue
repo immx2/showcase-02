@@ -41,10 +41,15 @@ const total = computed(() =>
 
 const pathRefs = ref<SVGPathElement[]>([])
 
+// Shared hover state: arcs and legend rows highlight each other
+const hovered = ref<number | null>(null)
+const pct = (v: number) => (total.value ? `${Math.round((v / total.value) * 100)}%` : '0%')
+
 const { show: showTip, hide: hideTip } = useTooltip()
 let activeContent: TooltipContent | null = null
 
-function onArcEnter(event: MouseEvent, seg: Segment) {
+function onArcEnter(event: MouseEvent, seg: Segment, i: number) {
+  hovered.value = i
   activeContent = { is: ChartDonutTooltipContent, props: { label: seg.label, value: seg.value, total: total.value, color: seg.color } }
   showTip(activeContent, event.clientX, event.clientY - 12)
 }
@@ -52,6 +57,7 @@ function onArcMove(event: MouseEvent) {
   if (activeContent) showTip(activeContent, event.clientX, event.clientY - 12)
 }
 function onArcLeave() {
+  hovered.value = null
   activeContent = null
   hideTip()
 }
@@ -91,7 +97,8 @@ onMounted(() => {
           :fill="arc.data.color"
           style="opacity: 0"
           class="arc-path"
-          @mouseenter="onArcEnter($event, arc.data)"
+          :class="{ dim: hovered !== null && hovered !== i }"
+          @mouseenter="onArcEnter($event, arc.data, i)"
           @mousemove="onArcMove($event)"
           @mouseleave="onArcLeave"
         />
@@ -106,12 +113,18 @@ onMounted(() => {
 
 
     <ul class="legend">
-      <li v-for="seg in data" :key="seg.label" class="legend-item">
+      <li
+        v-for="(seg, i) in data"
+        :key="seg.label"
+        class="legend-item"
+        :class="{ active: hovered === i }"
+        @mouseenter="hovered = i"
+        @mouseleave="hovered = null"
+      >
         <span class="legend-dot" :style="{ background: seg.color }" />
         <span class="legend-label">{{ seg.label }}</span>
-        <span class="legend-value">
-          {{ formatGib(seg.value) }}
-        </span>
+        <span class="legend-value">{{ formatGib(seg.value) }}</span>
+        <span class="legend-pct">{{ pct(seg.value) }}</span>
       </li>
     </ul>
   </div>
@@ -132,10 +145,15 @@ onMounted(() => {
 
 .arc-path {
   cursor: pointer;
+  transition: filter var(--motion-interactive);
 }
 
 .arc-path:hover {
-  filter: brightness(1.15);
+  filter: brightness(1.2);
+}
+
+.arc-path.dim {
+  filter: saturate(0.4) brightness(0.7);
 }
 
 .center-value {
@@ -165,7 +183,24 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
   font-size: var(--text-sm);
+  transition: background var(--motion-interactive), border-color var(--motion-interactive);
+}
+
+.legend-item.active {
+  background: var(--color-surface-2);
+  border-color: var(--color-border-subtle);
+}
+
+.legend-pct {
+  min-width: 34px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
 }
 
 .legend-dot {
@@ -177,7 +212,7 @@ onMounted(() => {
 
 .legend-label {
   color: var(--color-text-muted);
-  min-width: 100px;
+  min-width: 90px;
 }
 
 .legend-value {

@@ -110,6 +110,23 @@ const legend = computed(() =>
   props.groups?.[0]?.values.map(v => ({ key: v.key, color: v.color })) ?? [],
 )
 
+// ── Gradient fills (one per distinct bar color) ─────────────────────────────
+
+const uid = useId()
+const gradientColors = computed(() => {
+  const all = isGrouped.value
+    ? (props.groups ?? []).flatMap(g => g.values.map(v => v.color))
+    : (props.data ?? []).map(d => d.color)
+  return [...new Set(all)]
+})
+const fillFor = (color: string) => `url(#bar-grad-${uid}-${gradientColors.value.indexOf(color)})`
+
+// Dotted guide lines behind the bars
+const gridTicks = computed(() => {
+  const ys = isGrouped.value ? yScaleGrouped.value : yScaleSingle.value
+  return ys.ticks(4).filter(t => t > 0).map(t => ys(t))
+})
+
 // ── Axis ────────────────────────────────────────────────────────────────────
 
 function renderAxis() {
@@ -161,7 +178,27 @@ function onBarLeave() {
     </div>
 
     <svg :width="cw" :height="props.height">
+      <defs>
+        <linearGradient
+          v-for="(c, i) in gradientColors"
+          :id="`bar-grad-${uid}-${i}`"
+          :key="c"
+          x1="0" y1="0" x2="0" y2="1"
+        >
+          <stop offset="0%" :stop-color="c" />
+          <stop offset="100%" :stop-color="c" stop-opacity="0.55" />
+        </linearGradient>
+      </defs>
       <g :transform="`translate(${margin.left},${margin.top})`">
+        <line
+          v-for="y in gridTicks"
+          :key="y"
+          x1="0"
+          :x2="innerWidth"
+          :y1="y"
+          :y2="y"
+          class="grid-line"
+        />
         <g ref="xAxisRef" class="axis" :transform="`translate(0,${innerHeight})`" />
 
         <!-- Single-series bars -->
@@ -172,7 +209,7 @@ function onBarLeave() {
               :y="appeared ? bar.y : innerHeight"
               :width="bar.w"
               :height="appeared ? bar.h : 0"
-              :fill="bar.color"
+              :fill="fillFor(bar.color)"
               rx="4"
               class="bar-rect"
               @mouseenter="onBarEnter(bar.x + bar.w / 2, bar.y, bar.label, bar.value, undefined, bar.color)"
@@ -203,7 +240,7 @@ function onBarLeave() {
               :y="appeared ? bar.by : innerHeight"
               :width="bar.bw"
               :height="appeared ? bar.bh : 0"
-              :fill="bar.color"
+              :fill="fillFor(bar.color)"
               rx="3"
               class="bar-rect"
               @mouseenter="onBarEnter(group.gx + bar.bx + bar.bw / 2, bar.by, group.label, bar.value, bar.key, bar.color)"
@@ -236,12 +273,25 @@ function onBarLeave() {
 
 .bar-rect {
   transition: y var(--motion-chart-draw),
-              height var(--motion-chart-draw);
+              height var(--motion-chart-draw),
+              opacity var(--motion-interactive),
+              filter var(--motion-interactive);
   cursor: pointer;
 }
 
 .bar-rect:hover {
-  filter: brightness(1.15);
+  filter: brightness(1.2);
+}
+
+/* Spotlight the hovered bar */
+.bar-chart-wrap:has(.bar-rect:hover) .bar-rect:not(:hover) {
+  opacity: 0.4;
+}
+
+.grid-line {
+  stroke: var(--color-border-subtle);
+  stroke-dasharray: 2 4;
+  pointer-events: none;
 }
 
 .bar-label {
@@ -253,15 +303,18 @@ function onBarLeave() {
 
 .legend {
   display: flex;
-  gap: var(--space-4);
-  padding: 0 var(--space-4);
+  gap: var(--space-2);
   padding-top: var(--space-2);
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-2);
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 99px;
+  background: var(--color-surface-2);
   font-size: var(--text-xs);
   font-family: var(--font-mono);
   color: var(--color-text-muted);
