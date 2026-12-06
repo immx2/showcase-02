@@ -379,6 +379,14 @@ function renderAxes() {
 onMounted(() => {
   renderAxes()
   initBrush()
+  if (innerWidth.value > 0) {
+    prevSnap = {
+      len: focusParsed.value.length,
+      width: innerWidth.value,
+      s1: toXY(focusParsed.value),
+      s2: toXY(focusParsed2.value),
+    }
+  }
 })
 
 watch(focusAxisFingerprint, () => scheduleChartUpdate(false))
@@ -388,6 +396,7 @@ onUnmounted(() => {
   if (chartRaf)  { cancelAnimationFrame(chartRaf);  chartRaf  = 0 }
   if (brushRaf)  { cancelAnimationFrame(brushRaf);  brushRaf  = 0 }
   if (animRaf)   { cancelAnimationFrame(animRaf);   animRaf   = 0 }
+  interruptMorph(linePathEl.value, areaPathEl.value, line2PathEl.value, area2PathEl.value)
 })
 
 // ── Line draw-in animation ─────────────────────────────────────────────────────
@@ -428,6 +437,44 @@ watch(innerWidth, (w) => {
     areasVisible.value = true
   })
 }, { immediate: true })
+
+// ── Period morph ───────────────────────────────────────────────────────────────
+// When the series length changes (7D/30D/90D), tween the old pixel-space curve
+// into the new one (see utils/morph.ts). Live ticks keep the same length, so
+// they never trigger a morph.
+
+interface Snapshot { len: number; width: number; s1: XY[]; s2: XY[] }
+let prevSnap: Snapshot | null = null
+
+function toXY(series: Pt[]): XY[] {
+  const xs = focusXScale.value
+  const ys = focusYScale.value
+  return series.map((d): XY => [xs(d.date), ys(d.value)])
+}
+
+function morphPaths(from: Snapshot, to: Snapshot) {
+  const w = innerWidth.value
+  const area = morphArea(focusHeight.value)
+  morphPath(linePathEl.value, from.s1, to.s1, w, morphLine, linePath.value)
+  morphPath(areaPathEl.value, from.s1, to.s1, w, area, areaPath.value)
+  morphPath(line2PathEl.value, from.s2, to.s2, w, morphLine, line2Path.value)
+  morphPath(area2PathEl.value, from.s2, to.s2, w, area, area2Path.value)
+}
+
+watch([linePath, line2Path], () => {
+  if (innerWidth.value <= 0) return
+  const snap: Snapshot = {
+    len: focusParsed.value.length,
+    width: innerWidth.value,
+    s1: toXY(focusParsed.value),
+    s2: toXY(focusParsed2.value),
+  }
+  const prev = prevSnap
+  prevSnap = snap
+  interruptMorph(linePathEl.value, areaPathEl.value, line2PathEl.value, area2PathEl.value)
+  if (!prev || prev.len === snap.len || prev.width !== snap.width || brushRange.value || !linePathEl.value) return
+  morphPaths(prev, snap)
+}, { flush: 'post' })
 
 // ── Tooltip ───────────────────────────────────────────────────────────────────
 

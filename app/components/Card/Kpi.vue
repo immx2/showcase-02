@@ -26,10 +26,9 @@ const formattedValue = computed(() => {
   }
 })
 
-const trendFormatted = computed(() => {
-  const t = props.kpi!.trend
-  return `${Math.abs(t).toFixed(1)}%`
-})
+const trendTarget = computed(() => Math.abs(props.kpi?.trend ?? 0))
+const animatedTrend = useAnimatedCounter(trendTarget, 600, snap)
+const trendFormatted = computed(() => `${animatedTrend.value.toFixed(1)}%`)
 
 const isPositive = computed(() =>
   props.kpi!.trendPositiveWhenDown ? props.kpi!.trend <= 0 : props.kpi!.trend >= 0,
@@ -65,6 +64,7 @@ const isPositive = computed(() =>
             :color="isPositive ? 'var(--color-positive)' : 'var(--color-negative)'"
             :height="28"
             :animate="true"
+            :morph="!live"
           />
         </div>
       </div>

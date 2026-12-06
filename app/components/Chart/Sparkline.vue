@@ -9,11 +9,14 @@ const props = withDefaults(defineProps<{
   height?: number
   /** When true, animate the line drawing in on mount. */
   animate?: boolean
+  /** When true, morph the line into new data instead of snapping. */
+  morph?: boolean
 }>(), {
   color: 'var(--chart-1)',
   width: 0,
   height: 32,
   animate: false,
+  morph: true,
 })
 
 const containerRef = ref<HTMLElement>()
@@ -90,7 +93,36 @@ watch(effectiveWidth, (w) => {
   })
 }, { immediate: true })
 
-onUnmounted(() => { if (animRaf) cancelAnimationFrame(animRaf) })
+// ── Data morph ────────────────────────────────────────────────────────────────
+// Skipped on first render, resize, and when `morph` is off. See utils/morph.ts.
+
+const linePathEl = ref<SVGPathElement>()
+const areaPathEl = ref<SVGPathElement>()
+let prev: { pts: XY[]; width: number } | null = null
+
+function pixelPts(): XY[] {
+  return props.data.map((d, i): XY => [xScale.value(i), yScale.value(d)])
+}
+
+onMounted(() => {
+  if (effectiveWidth.value > 0) prev = { pts: pixelPts(), width: effectiveWidth.value }
+})
+
+watch(linePath, () => {
+  const width = effectiveWidth.value
+  if (width <= 0) return
+  const next = { pts: pixelPts(), width }
+  const from = prev
+  prev = next
+  if (!props.morph || !from || from.width !== width) return
+  morphPath(linePathEl.value, from.pts, next.pts, width, morphLine, linePath.value)
+  morphPath(areaPathEl.value, from.pts, next.pts, width, morphArea(props.height), areaPath.value)
+}, { flush: 'post' })
+
+onUnmounted(() => {
+  if (animRaf) cancelAnimationFrame(animRaf)
+  interruptMorph(linePathEl.value, areaPathEl.value)
+})
 </script>
 
 <template>
@@ -108,6 +140,7 @@ onUnmounted(() => { if (animRaf) cancelAnimationFrame(animRaf) })
       </defs>
 
       <path
+        ref="areaPathEl"
         :d="areaPath"
         :fill="`url(#${gradientId})`"
         class="area-path"
@@ -115,6 +148,7 @@ onUnmounted(() => { if (animRaf) cancelAnimationFrame(animRaf) })
       />
       <g :clip-path="animate ? `url(#${animClipId})` : undefined">
         <path
+          ref="linePathEl"
           :d="linePath"
           fill="none"
           :stroke="color"

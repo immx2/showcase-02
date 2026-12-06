@@ -66,6 +66,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - `--motion-entrance` — card/section entrance animations
 - `--motion-mount-leave` / `--motion-mount-enter` — MountSwap crossfade
 - `--motion-chart-draw` — line/donut/bar/heatmap draw; read in JS via `getMotion('--motion-chart-draw')`
+- `--motion-chart-morph` — period-change path morph (`utils/morph.ts`, used by `ChartLine` and `ChartSparkline`); read in JS via `getMotion`
 - `--motion-view-leave` — rack ↔ table view crossfade (enter is handled by `.card-enter`)
 
 **Vue transitions** — all `<Transition name="*">` CSS lives in `transitions.css` (imported globally via `nuxt.config.ts`'s `css` array). Do not put transition CSS in component `<style scoped>` blocks. One entry per named transition; name must stay in sync with the `name` prop in the template. Exception: `App/Sidebar.vue` uses a plain CSS class toggle (`.sidebar-open`) instead of `<Transition>` to avoid an SSR hydration flash on mobile.
