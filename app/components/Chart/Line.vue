@@ -248,6 +248,17 @@ function scheduleChartUpdate(needsBrush: boolean) {
 
 // ── Brush init ────────────────────────────────────────────────────────────────
 
+// Smallest allowed brush window (px). Prevents a collapsed/zero-width selection,
+// which would give the focus chart a degenerate x domain and blank it.
+const MIN_BRUSH_PX = 24
+
+function clampSelection([x0, x1]: [number, number]): [number, number] {
+  const w = innerWidth.value
+  if (x1 - x0 >= MIN_BRUSH_PX) return [x0, x1]
+  const start = Math.min(Math.max(x0, 0), Math.max(w - MIN_BRUSH_PX, 0))
+  return [start, start + MIN_BRUSH_PX]
+}
+
 function initBrush() {
   if (!brushGroupRef.value || !hasContext.value || innerWidth.value <= 0) return
 
@@ -258,7 +269,7 @@ function initBrush() {
       if (!event.sourceEvent || !event.selection) return
       if (brushRaf) return
       // Capture selection coords at event time (they change on the next move)
-      const sel = event.selection as [number, number]
+      const sel = clampSelection(event.selection as [number, number])
       brushRaf = requestAnimationFrame(() => {
         brushRaf = 0
         liveRange = [ctxXScale.value.invert(sel[0]), ctxXScale.value.invert(sel[1])]
@@ -276,7 +287,12 @@ function initBrush() {
         emit('update:brushRange', null)
         return
       }
-      const [x0, x1] = event.selection as [number, number]
+      const raw = event.selection as [number, number]
+      const [x0, x1] = clampSelection(raw)
+      // Snap the handles back if the drag collapsed the window (programmatic move, ignored by handlers).
+      if (x0 !== raw[0] || x1 !== raw[1]) {
+        d3.select(brushGroupRef.value!).call(brushInstance!.move, [x0, x1])
+      }
       const range: [Date, Date] = [ctxXScale.value.invert(x0), ctxXScale.value.invert(x1)]
       liveRange = range
       // One reactive update on release — Vue re-renders once to sync committed state.
@@ -320,31 +336,36 @@ function applyPaths(range: [Date, Date] | null) {
     line2PathEl.value.setAttribute('d', buildLine(fp2, xs, ys, focusHeight.value))
     area2PathEl.value.setAttribute('d', buildArea(fp2, xs, ys, focusHeight.value))
   }
-  // Axes are intentionally NOT updated during drag — renderAxes() triggers
-  // cloneNode + style recalculation which is the dominant perf cost (see profile).
-  // The watcher calls renderAxes() once on 'end' when brushRange.value is committed.
+  // The x-axis is cheap (text only) so it follows the drag. The y-axis clones grid
+  // lines (the dominant perf cost), so it only re-renders when its domain changes.
+  // The watcher calls renderAxes() once on 'end' to settle everything.
+  renderXAxis(xs)
+  if (ys.domain()[1] !== renderedYMax) renderYAxis(ys)
 }
 
 // ── Axes ──────────────────────────────────────────────────────────────────────
 
-function renderAxes() {
-  if (!xAxisRef.value || !yAxisRef.value || innerWidth.value <= 0) return
+let renderedYMax = NaN
 
-  const ticks = innerWidth.value > 500 ? 6 : 3
-
+function renderXAxis(scale: d3.ScaleTime<number, number>) {
+  if (!xAxisRef.value) return
   d3.select(xAxisRef.value)
     .call(
-      d3.axisBottom(focusXScale.value)
-        .ticks(ticks)
+      d3.axisBottom(scale)
+        .ticks(innerWidth.value > 500 ? 6 : 3)
         .tickFormat(d => d3.timeFormat('%b %d')(d as Date))
         .tickSize(0)
         .tickPadding(10),
     )
     .call(g => g.select('.domain').remove())
+}
 
+function renderYAxis(scale: d3.ScaleLinear<number, number>) {
+  if (!yAxisRef.value) return
+  renderedYMax = scale.domain()[1]!
   d3.select(yAxisRef.value)
     .call(
-      d3.axisLeft(focusYScale.value)
+      d3.axisLeft(scale)
         .ticks(5)
         .tickFormat(d => props.formatValue(d as number))
         .tickSize(0)
@@ -362,6 +383,13 @@ function renderAxes() {
         .attr('stroke', 'var(--color-border-subtle)')
         .attr('stroke-opacity', 0.6)
     })
+}
+
+function renderAxes() {
+  if (!xAxisRef.value || !yAxisRef.value || innerWidth.value <= 0) return
+
+  renderXAxis(focusXScale.value)
+  renderYAxis(focusYScale.value)
 
   if (ctxXAxisRef.value && hasContext.value) {
     d3.select(ctxXAxisRef.value)
@@ -705,47 +733,75 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
   padding-top: 1px;
 }
 
-/* Reset zoom button */
+/* Reset zoom button — mirrors the brush selection (accent tint + outline) */
 .reset-btn {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   height: 22px;
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-brush);
+  border: 1px solid color-mix(in oklch, var(--color-accent) 55%, transparent);
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--color-brush);
+  background: color-mix(in oklch, var(--color-accent) 14%, transparent);
+  color: var(--color-accent);
   font-family: var(--font-mono);
   font-size: 11px;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--motion-interactive), color var(--motion-interactive);
+  transition:
+    background var(--motion-interactive),
+    border-color var(--motion-interactive),
+    color var(--motion-interactive);
 }
 
 .reset-btn:hover {
-  background: var(--color-surface-2);
-  color: var(--color-text);
+  background: color-mix(in oklch, var(--color-accent) 22%, transparent);
+  border-color: color-mix(in oklch, var(--color-accent) 85%, transparent);
+}
+
+.reset-btn:active {
+  background: color-mix(in oklch, var(--color-accent) 30%, transparent);
+}
+
+.reset-btn:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 /* Brush styling overrides (deep because D3 generates these) */
 .line-chart-wrap :deep(.brush-group .overlay) {
-  fill: var(--color-border-subtle);
-  fill-opacity: 0.3;
-  rx: 2px;
+  fill: var(--color-surface-2);
+  fill-opacity: 0.6;
+  rx: var(--radius-sm);
   cursor: crosshair;
 }
 
 .line-chart-wrap :deep(.brush-group .selection) {
-  fill: var(--color-brush);
-  fill-opacity: 0.4;
-  stroke: var(--color-brush);
+  fill: var(--color-accent);
+  fill-opacity: 0.14;
+  stroke: var(--color-accent);
+  stroke-opacity: 0.55;
   stroke-width: 1;
+  rx: var(--radius-sm);
+  cursor: grab;
+  transition: fill-opacity var(--motion-interactive), stroke-opacity var(--motion-interactive);
+}
+
+.line-chart-wrap :deep(.brush-group:hover .selection) {
+  fill-opacity: 0.2;
+  stroke-opacity: 0.85;
 }
 
 .line-chart-wrap :deep(.brush-group .handle) {
-  fill: var(--color-brush);
+  fill: var(--color-accent);
+  fill-opacity: 0.85;
+  stroke: var(--color-surface);
+  stroke-width: 1;
+  rx: 2px;
+  transition: fill-opacity var(--motion-interactive);
 }
 
-
+.line-chart-wrap :deep(.brush-group .handle:hover) {
+  fill-opacity: 1;
+}
 </style>
