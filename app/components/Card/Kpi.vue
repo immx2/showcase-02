@@ -36,7 +36,7 @@ const isPositive = computed(() =>
 </script>
 
 <template>
-  <BaseCard>
+  <BaseCard class="kpi-card" :class="isPositive ? 'tint-positive' : 'tint-negative'">
     <MountSwap>
       <template #skeleton>
         <div class="kpi-skeleton">
@@ -51,21 +51,23 @@ const isPositive = computed(() =>
           <span class="kpi-label text-mono-label">{{ kpi!.label }}</span>
           <span class="kpi-trend" :class="isPositive ? 'positive' : 'negative'">
             <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
-              <path v-if="isPositive" d="M4 1L7 6H1L4 1Z" fill="currentColor" />
-              <path v-else            d="M4 7L1 2H7L4 7Z" fill="currentColor" />
+              <path v-if="kpi!.trend >= 0" d="M4 1L7 6H1L4 1Z" fill="currentColor" />
+              <path v-else                 d="M4 7L1 2H7L4 7Z" fill="currentColor" />
             </svg>
             {{ trendFormatted }}
           </span>
         </div>
         <div class="kpi-bottom">
           <div class="kpi-value">{{ formattedValue }}</div>
-          <ChartSparkline
-            :data="kpi!.sparkline"
-            :color="isPositive ? 'var(--color-positive)' : 'var(--color-negative)'"
-            :height="28"
-            :animate="true"
-            :morph="!live"
-          />
+          <div class="kpi-spark">
+            <ChartSparkline
+              :data="kpi!.sparkline"
+              :color="isPositive ? 'var(--color-positive)' : 'var(--color-negative)'"
+              :height="36"
+              :animate="true"
+              :morph="!live"
+            />
+          </div>
         </div>
       </div>
     </MountSwap>
@@ -73,6 +75,26 @@ const isPositive = computed(() =>
 </template>
 
 <style scoped>
+/* Card shell: soft tint from the top, sparkline bleeds to the bottom edge */
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--kpi-tint) 7%, transparent),
+    transparent 55%
+  );
+  transition: border-color var(--motion-interactive);
+}
+
+.kpi-card.tint-positive { --kpi-tint: var(--color-positive); }
+.kpi-card.tint-negative { --kpi-tint: var(--color-negative); }
+
+.kpi-card:hover {
+  /* oklab, not oklch: oklch would interpolate hue through purple for red on a teal border */
+  border-color: color-mix(in oklab, var(--kpi-tint) 60%, var(--color-border));
+}
+
 .kpi-content {
   display: flex;
   flex-direction: column;
@@ -83,8 +105,13 @@ const isPositive = computed(() =>
 .kpi-bottom {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin-top: auto;
+}
+
+/* Cancel the card padding so the chart runs edge to edge along the bottom */
+.kpi-spark {
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-4));
 }
 
 .kpi-top {
@@ -100,18 +127,27 @@ const isPositive = computed(() =>
 .kpi-trend {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
   font-weight: 600;
 }
 
-.kpi-trend.positive { color: var(--color-positive); }
-.kpi-trend.negative { color: var(--color-negative); }
+.kpi-trend.positive {
+  color: var(--color-positive);
+  background: color-mix(in oklch, var(--color-positive) 14%, transparent);
+}
+
+.kpi-trend.negative {
+  color: var(--color-negative);
+  background: color-mix(in oklch, var(--color-negative) 14%, transparent);
+}
 
 .kpi-value {
   font-family: var(--font-mono);
-  font-size: var(--text-xl);
+  font-size: calc(var(--text-xl) * 1.1);
   font-weight: 700;
   letter-spacing: -0.01em;
   line-height: 1.1;
@@ -132,6 +168,6 @@ const isPositive = computed(() =>
 
 .skel-label { width: 60%; height: var(--text-xs); }
 .skel-value { width: 45%; height: 22px; }
-.skel-spark { width: 100%; height: 28px; }
+.skel-spark { width: 100%; height: 36px; }
 
 </style>
