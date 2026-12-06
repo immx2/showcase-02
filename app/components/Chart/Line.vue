@@ -382,6 +382,7 @@ function renderYAxis(scale: d3.ScaleLinear<number, number>) {
         .attr('x2', innerWidth.value)
         .attr('stroke', 'var(--color-border-subtle)')
         .attr('stroke-opacity', 0.6)
+        .attr('stroke-dasharray', '2 4')
     })
 }
 
@@ -608,39 +609,51 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
 
           <!-- Lines revealed by the animated clip rect; stroke-dasharray untouched -->
           <g :clip-path="animate ? `url(#${animClipId})` : undefined">
-            <path ref="linePathEl" :d="linePath" fill="none" :stroke="color" stroke-width="1.5" class="line-path" />
+            <path ref="linePathEl" :d="linePath" fill="none" :stroke="color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" class="line-path" />
             <path
               v-if="data2 && data2.length"
               ref="line2PathEl"
               :d="line2Path"
               fill="none"
               :stroke="color2"
-              stroke-width="1.5"
+              stroke-width="2"
+              stroke-linejoin="round"
               stroke-dasharray="4 3"
               class="line-path"
             />
           </g>
         </g>
 
-        <!-- Crosshair dots -->
+        <!-- Crosshair: guide line + haloed dots -->
+        <line
+          v-if="crosshair"
+          :x1="crosshair.x"
+          :x2="crosshair.x"
+          y1="0"
+          :y2="focusHeight"
+          class="crosshair-line"
+        />
+        <circle v-if="crosshair" :cx="crosshair.x" :cy="crosshair.y" r="8" :fill="color" class="crosshair-halo" />
         <circle
           v-if="crosshair"
           :cx="crosshair.x"
           :cy="crosshair.y"
-          r="3"
+          r="3.5"
           :fill="color"
           stroke="var(--color-surface)"
-          stroke-width="1.5"
+          stroke-width="2"
         />
-        <circle
-          v-if="crosshair && crosshair.y2"
-          :cx="crosshair.x"
-          :cy="crosshair.y2"
-          r="3"
-          :fill="color2"
-          stroke="var(--color-surface)"
-          stroke-width="1.5"
-        />
+        <template v-if="crosshair && crosshair.y2">
+          <circle :cx="crosshair.x" :cy="crosshair.y2" r="8" :fill="color2" class="crosshair-halo" />
+          <circle
+            :cx="crosshair.x"
+            :cy="crosshair.y2"
+            r="3.5"
+            :fill="color2"
+            stroke="var(--color-surface)"
+            stroke-width="2"
+          />
+        </template>
 
         <rect
           :width="innerWidth"
@@ -692,6 +705,17 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
 }
 
 .line-path  { vector-effect: non-scaling-stroke; }
+
+.crosshair-line {
+  stroke: var(--color-border);
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.crosshair-halo {
+  opacity: 0.2;
+  pointer-events: none;
+}
 .area-path  { transition: opacity var(--motion-chart-area); }
 
 /* Top bar: legend + reset button */
@@ -706,7 +730,7 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
 /* Legend */
 .legend {
   display: flex;
-  gap: var(--space-5);
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -714,6 +738,10 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 99px;
+  background: var(--color-surface-2);
   font-size: var(--text-xs);
   color: var(--color-brush);
   font-family: var(--font-mono);

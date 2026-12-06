@@ -6,7 +6,7 @@ defineProps<{
 </script>
 
 <template>
-  <BaseCard>
+  <BaseCard class="chart-card">
     <div class="chart-card-inner">
       <div class="chart-card-header">
         <h3 class="chart-card-title">{{ title }}</h3>
@@ -20,6 +20,24 @@ defineProps<{
 </template>
 
 <style scoped>
+/* Same treatment as KPI cards: soft tint from the top, accent edge on hover */
+.chart-card {
+  position: relative;
+  flex-shrink: 0; /* overflow: hidden lets flex parents (page content) shrink the card otherwise */
+  overflow: hidden;
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in oklch, var(--color-accent) 5%, transparent),
+    transparent 40%
+  );
+  transition: border-color var(--motion-interactive);
+}
+
+/* oklab, not oklch: avoids hue interpolation through unrelated colors */
+.chart-card:hover {
+  border-color: color-mix(in oklab, var(--color-accent) 40%, var(--color-border));
+}
+
 .chart-card-inner {
   display: flex;
   flex-direction: column;
