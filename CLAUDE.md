@@ -96,6 +96,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - Axis text uses `var(--font-mono)`
 - `ChartLine` supports `fullData`/`fullData2` props for the context minimap + D3 brushX
 - `ChartLine`'s plot bleeds to the card edges (needs `<CardChart bleed>`): y labels sit inside the plot, x ticks near the edges are dropped, legend and minimap stay inset. `ChartSkeletonLine` mirrors this layout
+- `ChartBar` and `ChartHeatmap` bleed the same way (also need `<CardChart bleed>`). `ChartHeatmap` snaps its tiles and origin to device pixels so they stay sharp with an even gap. `ChartBar` hides its grid and value labels while posed (`--chart-guides`) and shows them on hover or in Classic style
 
 ### Data
 - Infrastructure data lives in `app/data/analytics.ts`

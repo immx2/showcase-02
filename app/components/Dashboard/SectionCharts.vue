@@ -45,7 +45,7 @@ const brushDescription = computed(() => {
 
   <!-- Sled utilization + Storage breakdown -->
   <section class="chart-row">
-    <CardChart title="Resource Utilization by Sled" description="Current period average · CPU / Mem / Disk" v-bind="stagger(1)">
+    <CardChart title="Resource Utilization by Sled" description="Current period average · CPU / Mem / Disk" v-bind="stagger(1)" bleed>
       <MountSwap>
         <template #skeleton>
           <BaseSkeleton height="240px" />
@@ -54,6 +54,7 @@ const brushDescription = computed(() => {
           :groups="sledMultiBarData"
           :format-value="(v: number) => formatPercent(v, 0)"
           :height="240"
+          :max="100"
         />
       </MountSwap>
     </CardChart>
@@ -66,6 +67,7 @@ const brushDescription = computed(() => {
     title="API Request Rate"
     description="Requests per hour · last 7 days rolling average"
     v-bind="stagger(3)"
+    bleed
   >
     <MountSwap>
       <template #skeleton>

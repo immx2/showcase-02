@@ -24,10 +24,13 @@ const props = withDefaults(defineProps<{
   groups?: BarGroup[]
   formatValue?: (v: number) => string
   height?: number
+  /** Fixed top of the grouped value scale; defaults to headroom above the data. */
+  max?: number
 }>(), {
   data: undefined,
   groups: undefined,
   height: 260,
+  max: undefined,
   formatValue: (v: number) => `${v}%`,
 })
 
@@ -35,7 +38,9 @@ const containerRef = ref<HTMLElement>()
 const xAxisRef = ref<SVGGElement>()
 const { width: cw } = useElementSize(containerRef)
 
-const margin = { top: 24, right: 16, bottom: 32, left: 16 }
+// The plot bleeds to the card edges: grid lines span it, bars stay inset
+const CARD_PAD_X = 20 // mirrors BaseCard horizontal padding (--space-5)
+const margin = { top: 24, right: CARD_PAD_X, bottom: 32, left: 56 } // left clears the value labels
 const innerWidth = computed(() => Math.max(cw.value - margin.left - margin.right, 0))
 const innerHeight = computed(() => props.height - margin.top - margin.bottom)
 
@@ -87,7 +92,7 @@ const x1Scale = computed(() => {
 const yScaleGrouped = computed(() => {
   const allValues = (props.groups ?? []).flatMap(g => g.values.map(v => v.value))
   return d3.scaleLinear()
-    .domain([0, (d3.max(allValues) ?? 0) * 1.15])
+    .domain([0, props.max ?? (d3.max(allValues) ?? 0) * 1.15])
     .range([innerHeight.value, 0])
     .nice()
 })
@@ -127,7 +132,7 @@ const fillFor = (color: string) => `url(#bar-grad-${uid}-${gradientColors.value.
 // Dotted guide lines behind the bars
 const gridTicks = computed(() => {
   const ys = isGrouped.value ? yScaleGrouped.value : yScaleSingle.value
-  return ys.ticks(4).filter(t => t > 0).map(t => ys(t))
+  return ys.ticks(4).filter(t => t > 0).map(value => ({ value, y: ys(value) }))
 })
 
 // ── Axis ────────────────────────────────────────────────────────────────────
@@ -172,7 +177,7 @@ function onBarLeave() {
 </script>
 
 <template>
-  <div ref="containerRef" class="bar-chart-wrap">
+  <div class="bar-chart-wrap">
     <div v-if="isGrouped && legend.length" class="legend" role="group" aria-label="Series">
       <span
         v-for="item in legend"
@@ -187,83 +192,90 @@ function onBarLeave() {
       </span>
     </div>
 
-    <div class="tilt" :style="{ '--chart-h': `${props.height}px` }">
-    <svg :width="cw" :height="props.height" :viewBox="`0 0 ${cw} ${props.height}`">
-      <defs>
-        <linearGradient
-          v-for="(c, i) in gradientColors"
-          :id="`bar-grad-${uid}-${i}`"
-          :key="c"
-          x1="0" y1="0" x2="0" y2="1"
-        >
-          <stop offset="0%" :stop-color="c" />
-          <stop offset="100%" :stop-color="c" stop-opacity="0.55" />
-        </linearGradient>
-      </defs>
-      <g :transform="`translate(${margin.left},${margin.top})`">
-        <line
-          v-for="y in gridTicks"
-          :key="y"
-          x1="0"
-          :x2="innerWidth"
-          :y1="y"
-          :y2="y"
-          class="grid-line"
-        />
-        <g ref="xAxisRef" class="axis" :transform="`translate(0,${innerHeight})`" />
-
-        <!-- Single-series bars -->
-        <template v-if="!isGrouped">
-          <g v-for="bar in bars" :key="bar.label">
-            <rect
-              :x="bar.x"
-              :y="appeared ? bar.y : innerHeight"
-              :width="bar.w"
-              :height="appeared ? bar.h : 0"
-              :fill="fillFor(bar.color)"
-              rx="4"
-              class="bar-rect"
-              @mouseenter="onBarEnter(bar.x + bar.w / 2, bar.y, bar.label, bar.value, undefined, bar.color)"
-              @mouseleave="onBarLeave"
-            />
-            <text
-              :x="bar.x + bar.w / 2"
-              :y="(appeared ? bar.y : innerHeight) - 6"
-              text-anchor="middle"
-              class="bar-label"
-            >
-              {{ formatValue(bar.value) }}
-            </text>
-          </g>
-        </template>
-
-        <!-- Grouped bars -->
-        <template v-else>
-          <g
-            v-for="group in groupedBars"
-            :key="group.label"
-            :transform="`translate(${group.gx}, 0)`"
+    <!-- Window for the tilted/zoomed pose -->
+    <div ref="containerRef" class="plot">
+      <div class="tilt" :style="{ '--chart-h': `${props.height}px` }">
+      <svg :width="cw" :height="props.height" :viewBox="`0 0 ${cw} ${props.height}`">
+        <defs>
+          <linearGradient
+            v-for="(c, i) in gradientColors"
+            :id="`bar-grad-${uid}-${i}`"
+            :key="c"
+            x1="0" y1="0" x2="0" y2="1"
           >
-            <rect
-              v-for="bar in group.bars"
-              :key="bar.key"
-              :x="bar.bx"
-              :y="appeared ? bar.by : innerHeight"
-              :width="bar.bw"
-              :height="appeared ? bar.bh : 0"
-              :fill="fillFor(bar.color)"
-              rx="3"
-              class="bar-rect"
-              :class="{ dim: activeKey !== null && bar.key !== activeKey }"
-              @mouseenter="onBarEnter(group.gx + bar.bx + bar.bw / 2, bar.by, group.label, bar.value, bar.key, bar.color)"
-              @mouseleave="onBarLeave"
-            />
+            <stop offset="0%" :stop-color="c" />
+            <stop offset="100%" :stop-color="c" stop-opacity="0.55" />
+          </linearGradient>
+        </defs>
+        <g :transform="`translate(${margin.left},${margin.top})`">
+          <g class="guides">
+            <template v-for="tick in gridTicks" :key="tick.value">
+              <line
+                :x1="-margin.left"
+                :x2="innerWidth + margin.right"
+                :y1="tick.y"
+                :y2="tick.y"
+                class="grid-line"
+              />
+              <text :x="CARD_PAD_X - margin.left" :y="tick.y - 5" class="value-label">
+                {{ formatValue(tick.value) }}
+              </text>
+            </template>
           </g>
-        </template>
-      </g>
-    </svg>
-    </div>
+          <g ref="xAxisRef" class="axis" :transform="`translate(0,${innerHeight})`" />
 
+          <!-- Single-series bars -->
+          <template v-if="!isGrouped">
+            <g v-for="bar in bars" :key="bar.label">
+              <rect
+                :x="bar.x"
+                :y="appeared ? bar.y : innerHeight"
+                :width="bar.w"
+                :height="appeared ? bar.h : 0"
+                :fill="fillFor(bar.color)"
+                rx="4"
+                class="bar-rect"
+                @mouseenter="onBarEnter(bar.x + bar.w / 2, bar.y, bar.label, bar.value, undefined, bar.color)"
+                @mouseleave="onBarLeave"
+              />
+              <text
+                :x="bar.x + bar.w / 2"
+                :y="(appeared ? bar.y : innerHeight) - 6"
+                text-anchor="middle"
+                class="bar-label"
+              >
+                {{ formatValue(bar.value) }}
+              </text>
+            </g>
+          </template>
+
+          <!-- Grouped bars -->
+          <template v-else>
+            <g
+              v-for="group in groupedBars"
+              :key="group.label"
+              :transform="`translate(${group.gx}, 0)`"
+            >
+              <rect
+                v-for="bar in group.bars"
+                :key="bar.key"
+                :x="bar.bx"
+                :y="appeared ? bar.by : innerHeight"
+                :width="bar.bw"
+                :height="appeared ? bar.bh : 0"
+                :fill="fillFor(bar.color)"
+                rx="3"
+                class="bar-rect"
+                :class="{ dim: activeKey !== null && bar.key !== activeKey }"
+                @mouseenter="onBarEnter(group.gx + bar.bx + bar.bw / 2, bar.by, group.label, bar.value, bar.key, bar.color)"
+                @mouseleave="onBarLeave"
+              />
+            </g>
+          </template>
+        </g>
+      </svg>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -276,6 +288,28 @@ function onBarLeave() {
 .bar-chart-wrap svg {
   max-width: 100%;
   display: block;
+}
+
+/* Cancel the card padding so the plot runs edge to edge */
+.plot {
+  margin: 0 calc(-1 * var(--space-5));
+  overflow: clip;
+}
+
+.guides {
+  opacity: var(--chart-guides);
+  pointer-events: none;
+  transition: opacity var(--motion-chart-focus);
+}
+
+.bar-chart-wrap:hover .guides {
+  opacity: 1;
+}
+
+.value-label {
+  fill: var(--color-brush);
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
 }
 
 /* Resting pose: zoomed + angled; hovering the chart brings it flat into view.
@@ -335,9 +369,9 @@ function onBarLeave() {
 }
 
 .grid-line {
-  stroke: var(--color-border-subtle);
+  stroke: var(--color-text-muted);
+  stroke-opacity: 0.22;
   stroke-dasharray: 2 4;
-  pointer-events: none;
 }
 
 .bar-label {

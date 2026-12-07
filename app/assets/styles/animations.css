@@ -30,6 +30,7 @@
   --donut-zoom:            2.2;  /* donut resting zoom: only a quarter peeks into the card                  */
   --donut-peek:            1;    /* 1 = donut parked off the card's bottom-left at rest, 0 = in place        */
   --chart-zoom:            1.25; /* resting zoom, applied to the svg's size (not transform: keeps vectors crisp) */
+  --chart-guides:          0;    /* bar grid + value labels hidden while posed, since they can't be read  */
   --motion-chart-area:     1000ms cubic-bezier(0.7, 0, 0.7, 0.3);     /* chart area path opacity                   */
   --motion-chart-stagger:  100ms;                        /* per-slice delay in donut draw             */
   --motion-data-bar:       1000ms var(--ease-standard); /* inline table bar-fill width               */
@@ -94,6 +95,7 @@
     --motion-chart-focus:   0ms;
     --chart-tilt:           none;
     --chart-zoom:           1;
+    --chart-guides:         1;
     --donut-zoom:           1;
     --donut-peek:           0;
     --motion-chart-stagger: 0ms;
@@ -132,6 +134,7 @@ html[data-motion="reduced"] {
   --motion-chart-focus:   0ms;
   --chart-tilt:           none;
   --chart-zoom:           1;
+  --chart-guides:         1;
   --donut-zoom:           1;
   --donut-peek:           0;
   --motion-chart-stagger: 0ms;
@@ -152,6 +155,7 @@ html[data-motion="reduced"] *::after {
 html[data-chart-style="classic"] {
   --chart-tilt: none;
   --chart-zoom: 1;
+  --chart-guides: 1;
   --donut-zoom: 1;
   --donut-peek: 0;
 }

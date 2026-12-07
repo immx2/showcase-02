@@ -19,25 +19,37 @@ const { width: cw } = useElementSize(containerRef)
 const dayLabels    = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const dayLabelsShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-const margin = { top: 4, right: 8, bottom: 24, left: 36 }
+// Cells run to the card's right and bottom edges; day labels keep the left padding
+const margin = { top: 20, right: 0, bottom: 0, left: 56 }
 const width = computed(() => Math.max(Math.floor(cw.value) - margin.left - margin.right, 0))
 const height = computed(() => props.height - margin.top - margin.bottom)
 
-const xScale = computed(() =>
-  d3.scaleBand<number>()
-    .domain(d3.range(24))
-    .range([0, width.value])
-    .padding(0.08)
-    .round(true), // snap cells to whole pixels so edges stay crisp instead of anti-aliasing across two
-)
+// One gap for both axes. Edges and gap are whole device pixels, so spacing stays
+// even on scaled displays (d3.scaleBand pads each axis relative to its step).
+const GAP = 2
+const { pixelRatio } = useDevicePixelRatio()
 
-const yScale = computed(() =>
-  d3.scaleBand<number>()
-    .domain(d3.range(7))
-    .range([0, height.value])
-    .padding(0.08)
-    .round(true),
-)
+function bands(count: number, size: number) {
+  const dpr = pixelRatio.value
+  const snap = (v: number) => Math.round(v * dpr) / dpr
+  const gap = snap(GAP)
+  return Array.from({ length: count }, (_, i) => {
+    const start = snap(i * (size + gap) / count)
+    return { start, size: Math.max(snap((i + 1) * (size + gap) / count) - gap - start, 0) }
+  })
+}
+
+// Layout can start the chart partway through a device pixel; nudge the grid back
+// onto the pixel grid so the rounded tiles keep sharp edges.
+const { left, top, update: measure } = useElementBounding(containerRef)
+const origin = computed(() => {
+  const dpr = pixelRatio.value
+  const nudge = (v: number) => Math.round(v * dpr) / dpr - v
+  return { x: margin.left + nudge(left.value + margin.left), y: margin.top + nudge(top.value + margin.top) }
+})
+
+const columns = computed(() => bands(24, width.value))
+const rows = computed(() => bands(7, height.value))
 
 const maxCount = computed(() => d3.max(props.data, d => d.count) ?? 1)
 
@@ -55,10 +67,10 @@ const colorScale = computed(() => {
 const cells = computed(() =>
   props.data.map(d => ({
     ...d,
-    x: xScale.value(d.hour) ?? 0,
-    y: yScale.value(d.day) ?? 0,
-    w: xScale.value.bandwidth(),
-    h: yScale.value.bandwidth(),
+    x: columns.value[d.hour]!.start,
+    y: rows.value[d.day]!.start,
+    w: columns.value[d.hour]!.size,
+    h: rows.value[d.day]!.size,
     fill: colorScale.value(d.count),
   })),
 )
@@ -66,7 +78,7 @@ const cells = computed(() =>
 const hourLabels = computed(() =>
   [0, 3, 6, 9, 12, 15, 18, 21].map(h => ({
     hour: h,
-    x: (xScale.value(h) ?? 0) + xScale.value.bandwidth() / 2,
+    x: columns.value[h]!.start + columns.value[h]!.size / 2,
     label: h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`,
   })),
 )
@@ -108,58 +120,59 @@ onMounted(() => {
 </script>
 
 <template>
-  <div ref="containerRef" class="heatmap-wrap">
+  <div class="heatmap-wrap">
     <div class="heat-legend" aria-hidden="true">
       <span>Less</span>
       <span v-for="(c, i) in legendSwatches" :key="i" class="swatch" :style="{ background: c }" />
       <span>More</span>
     </div>
 
-    <svg :width="Math.floor(cw)" :height="props.height">
-      <g :transform="`translate(${margin.left},${margin.top})`">
-        <text
-          v-for="(label, i) in dayLabelsShort"
-          :key="label"
-          :x="-6"
-          :y="(yScale(i) ?? 0) + yScale.bandwidth() / 2"
-          text-anchor="end"
-          dominant-baseline="central"
-          class="day-label"
-          :class="{ active: hovered?.day === i }"
-        >
-          {{ label }}
-        </text>
+    <div ref="containerRef" class="plot">
+      <svg :width="Math.floor(cw)" :height="props.height" @transitionend="measure">
+        <g :transform="`translate(${origin.x},${origin.y})`">
+          <text
+            v-for="(label, i) in dayLabelsShort"
+            :key="label"
+            :x="-10"
+            :y="rows[i]!.start + rows[i]!.size / 2"
+            text-anchor="end"
+            dominant-baseline="central"
+            class="day-label"
+            :class="{ active: hovered?.day === i }"
+          >
+            {{ label }}
+          </text>
 
-        <text
-          v-for="h in hourLabels"
-          :key="h.hour"
-          :x="h.x"
-          :y="height + 16"
-          text-anchor="middle"
-          class="hour-label"
-          :class="{ active: hovered && Math.floor(hovered.hour / 3) * 3 === h.hour }"
-        >
-          {{ h.label }}
-        </text>
+          <text
+            v-for="h in hourLabels"
+            :key="h.hour"
+            :x="h.x"
+            :y="-8"
+            text-anchor="middle"
+            class="hour-label"
+            :class="{ active: hovered && Math.floor(hovered.hour / 3) * 3 === h.hour }"
+          >
+            {{ h.label }}
+          </text>
 
-        <rect
-          v-for="cell in cells"
-          :key="`${cell.day}-${cell.hour}`"
-          :x="cell.x"
-          :y="cell.y"
-          :width="cell.w"
-          :height="cell.h"
-          :fill="cell.fill"
-          :opacity="appeared ? 1 : 0"
-          :rx="3"
-          class="heat-cell"
-          :style="{ transitionDelay: `${(cell.day * 24 + cell.hour) * 2}ms` }"
-          @mouseenter="onCellEnter(cell)"
-          @mouseleave="onCellLeave"
-        />
-      </g>
-    </svg>
-
+          <rect
+            v-for="cell in cells"
+            :key="`${cell.day}-${cell.hour}`"
+            :x="cell.x"
+            :y="cell.y"
+            :width="cell.w"
+            :height="cell.h"
+            :fill="cell.fill"
+            :opacity="appeared ? 1 : 0"
+          :rx="2"
+            class="heat-cell"
+            :style="{ transitionDelay: `${(cell.day * 24 + cell.hour) * 2}ms` }"
+            @mouseenter="onCellEnter(cell)"
+            @mouseleave="onCellLeave"
+          />
+        </g>
+      </svg>
+    </div>
   </div>
 </template>
 
@@ -167,6 +180,15 @@ onMounted(() => {
 .heatmap-wrap {
   position: relative;
   width: 100%;
+}
+
+.heatmap-wrap svg {
+  display: block;
+}
+
+/* Cancel the card padding on the sides and bottom */
+.plot {
+  margin: 0 calc(-1 * var(--space-5)) calc(-1 * var(--space-4));
 }
 
 .day-label,
