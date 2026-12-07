@@ -15,13 +15,7 @@ useEventListener('keydown', (e: KeyboardEvent) => {
     <div class="sidebar-header">
       <div class="sidebar-header-top">
         <span class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-              <path d="M8 1.5l6 3-6 3-6-3 6-3z" fill="currentColor"/>
-              <path d="M2 8l6 3 6-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M2 11.25l6 3 6-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
-            </svg>
-          </span>
+          <AppBrandMark />
           <span class="brand-text">
             <span class="brand-name">console</span>
             <span class="brand-sub">oxide-inspired</span>
@@ -171,21 +165,6 @@ useEventListener('keydown', (e: KeyboardEvent) => {
   min-width: 0;
 }
 
-.brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  border-radius: var(--radius-lg);
-  color: var(--color-bg);
-  background: linear-gradient(145deg, var(--color-accent), color-mix(in oklch, var(--color-accent) 50%, var(--color-bg)));
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 30%),
-    0 0 14px color-mix(in oklch, var(--color-accent) 30%, transparent);
-}
-
 .brand-text {
   display: flex;
   flex-direction: column;
@@ -194,10 +173,10 @@ useEventListener('keydown', (e: KeyboardEvent) => {
 }
 
 .brand-name {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: 0.06em;
   color: var(--color-text);
   line-height: 1.2;
 }

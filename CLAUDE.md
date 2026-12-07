@@ -213,7 +213,7 @@ Subdirectory names are prepended to the component name: `Chart/Bar.vue` → `<Ch
 
 | Directory | Convention | Example |
 |-----------|------------|---------|
-| `App/` | App chrome | `App/Sidebar.vue` → `<AppSidebar>` |
+| `App/` | App chrome | `App/Sidebar.vue` → `<AppSidebar>`, `App/BrandMark.vue` → `<AppBrandMark>` (logo) |
 | `base/` | Base primitives | `base/Button.vue` → `<BaseButton>`, `base/Scrim.vue` → `<BaseScrim>` |
 | `Card/` | Card variants | `Card/Chart.vue` → `<CardChart>` |
 | `Chart/` | Chart primitives | `Chart/Bar.vue` → `<ChartBar>` |

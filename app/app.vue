@@ -50,6 +50,7 @@ watch(sidebarOpen, (open) => {
           </svg>
         </button>
         <span class="mobile-brand">
+          <AppBrandMark :size="18" />
           oxide-inspired<span class="mobile-brand-slash" aria-hidden="true">/</span>console
         </span>
         <button class="mobile-cmd-btn" aria-label="Open command palette" @click="openPalette">
@@ -116,6 +117,9 @@ watch(sidebarOpen, (open) => {
   }
 
   .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     flex: 1;
     font-size: var(--text-sm);
     font-weight: 500;
