@@ -7,6 +7,9 @@ const props = defineProps<{
 }>()
 
 const { onMouseenter, onMouseleave } = useTooltipTrigger(() => props.content, () => props.delay)
+
+// Removed while hovered (e.g. a close button): no mouseleave fires, so hide here
+onBeforeUnmount(onMouseleave)
 </script>
 
 <template>
