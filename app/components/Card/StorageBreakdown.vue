@@ -9,7 +9,7 @@ const description = computed(() => {
 </script>
 
 <template>
-  <CardChart title="Storage Breakdown" :description="description">
+  <CardChart title="Storage Breakdown" :description="description" bleed>
     <div class="donut-center">
       <MountSwap>
         <template #skeleton>

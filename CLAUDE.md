@@ -41,7 +41,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - `useAppDrawer` — `'app-drawer'` discriminated union `{ type: 'instance' | 'volume'; item }` or `null`
 - `useInstancesView` — `'instances.view'` `'table' | 'rack'`
 - `useSidebar` — `'sidebar.isOpen'`
-- `useSettings` — `'settings'` (`density`, `reduceMotion`, `liveIntervalMs`; persisted to the `showcase-settings` cookie so SSR renders `html[data-density]` / `html[data-motion="reduced"]`) and `'settings.isOpen'`
+- `useSettings` — `'settings'` (`density`, `reduceMotion`, `liveIntervalMs`, `chartStyle`; persisted to the `showcase-settings` cookie so SSR renders `html[data-density]` / `html[data-motion="reduced"]`) and `'settings.isOpen'`
 
 **Generic table composable**:
 - `useTableState<TItem, TSortKey>(source, options)` — shared sort + project-filter logic used internally by `useDashboard` (instances) and `useStorage` (volumes). Returns `{ selectedProject, sortKey, sortDir, filtered, toggleSort }`. Each call creates isolated `ref` state (not shared between callers).
@@ -124,7 +124,7 @@ Registered via `useEventListener` in `App/CommandPalette.vue` (Ctrl+K, ?) and `i
 | `←` `→` | Change time period |
 
 ### Settings
-`App/Settings.vue` (`<AppSettings>`, mounted in `app.vue`) is a modal opened from the account menu (`App/UserMenu.vue`, the sidebar footer's user button), the palette ("Open settings"), or `,`. Controls use `<BaseSegmented v-model>` (generic, `defineModel`). Settings: theme (Light/Dark), table density (`html[data-density="compact"]` in `tables.css`), motion (`html[data-motion="reduced"]` in `animations.css` — mirrors the `prefers-reduced-motion` block, keep in sync), live refresh interval (read by `useDashboard.startLive`; changing it restarts a running timer).
+`App/Settings.vue` (`<AppSettings>`, mounted in `app.vue`) is a modal opened from the account menu (`App/UserMenu.vue`, the sidebar footer's user button), the palette ("Open settings"), or `,`. Controls use `<BaseSegmented v-model>` (generic, `defineModel`). Settings: theme (Light/Dark), table density (`html[data-density="compact"]` in `tables.css`), motion (`html[data-motion="reduced"]` in `animations.css` — mirrors the `prefers-reduced-motion` block, keep in sync), chart style (`html[data-chart-style="classic"]` in `animations.css` resets `--chart-tilt` / `--chart-zoom` / `--donut-zoom` / `--donut-peek`; Immersive tilts and zooms the bar and donut charts until hover), live refresh interval (read by `useDashboard.startLive`; changing it restarts a running timer).
 
 ### Toast notifications
 `useToast().addToast(message, type, duration?)` from any component. `App/Toast.vue` (`<AppToast>`) is mounted in `app.vue` via `<Teleport to="body">`.

@@ -1,16 +1,19 @@
 export type Density = 'comfortable' | 'compact'
 export type LiveIntervalMs = 1000 | 3000 | 5000
+export type ChartStyle = 'immersive' | 'classic'
 
 export interface Settings {
   density: Density
   reduceMotion: boolean
   liveIntervalMs: LiveIntervalMs
+  chartStyle: ChartStyle
 }
 
 const DEFAULTS: Settings = {
   density: 'comfortable',
   reduceMotion: false,
   liveIntervalMs: 3000,
+  chartStyle: 'classic',
 }
 
 /**

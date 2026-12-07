@@ -19,6 +19,7 @@ const { settings } = useSettings()
 useHead({
   htmlAttrs: {
     'data-density': computed(() => settings.value.density),
+    'data-chart-style': computed(() => settings.value.chartStyle),
     'data-motion': computed(() => (settings.value.reduceMotion ? 'reduced' : undefined)),
   },
 })

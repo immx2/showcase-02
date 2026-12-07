@@ -41,6 +41,35 @@ const total = computed(() =>
 
 const pathRefs = ref<SVGPathElement[]>([])
 
+// Resting "peek" pose: the zoomed donut is parked so its center sits on the
+// card's bottom-left corner, leaving only the top-right quarter in view.
+// Offsets are measured from layout (offsetLeft/Top ignore transforms).
+const wrapRef = ref<HTMLElement>()
+const boxRef = ref<HTMLElement>()
+// The card body is the frame we park the donut in (the wrap only hugs its content).
+const bodyRef = shallowRef<HTMLElement | null>(null)
+const { width: bodyW, height: bodyH } = useElementSize(bodyRef)
+const CARD_PAD_X = 20 // mirrors BaseCard padding (--space-5 / --space-4); the card body bleeds into it
+const CARD_PAD_Y = 16
+const PEEK_NUDGE_X = 50 // pull the parked donut a bit further into view (right / up)
+const PEEK_NUDGE_Y = -45
+const peekOffset = computed(() => {
+  void bodyW.value
+  void bodyH.value
+  const box = boxRef.value
+  const wrap = wrapRef.value
+  const body = bodyRef.value
+  if (!box || !wrap || !body) return { dx: 0, dy: 0 }
+  const wrapRect = wrap.getBoundingClientRect()
+  const bodyRect = body.getBoundingClientRect()
+  const centerX = wrapRect.left - bodyRect.left + box.offsetLeft + props.size / 2
+  const centerY = wrapRect.top - bodyRect.top + box.offsetTop + props.size / 2
+  return {
+    dx: -centerX - CARD_PAD_X + PEEK_NUDGE_X,
+    dy: bodyRect.height - centerY + CARD_PAD_Y + PEEK_NUDGE_Y,
+  }
+})
+
 // Shared hover state: arcs and legend rows highlight each other
 const hovered = ref<number | null>(null)
 const pct = (v: number) => (total.value ? `${Math.round((v / total.value) * 100)}%` : '0%')
@@ -61,6 +90,10 @@ function onArcLeave() {
   activeContent = null
   hideTip()
 }
+
+onMounted(() => {
+  bodyRef.value = wrapRef.value?.closest<HTMLElement>('.chart-card-body') ?? null
+})
 
 onMounted(() => {
   const { duration, easing } = getMotion('--motion-chart-draw')
@@ -86,8 +119,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="donut-wrap">
-    <svg :width="size" :height="size" class="donut-svg">
+  <div ref="wrapRef" class="donut-wrap">
+    <div
+      ref="boxRef"
+      class="donut-box"
+      :style="{ '--size': `${size}px`, '--dx': `${peekOffset.dx}px`, '--dy': `${peekOffset.dy}px` }"
+    >
+    <svg :width="size" :height="size" :viewBox="`0 0 ${size} ${size}`" class="donut-svg">
       <g :transform="`translate(${outerRadius},${outerRadius})`">
         <path
           v-for="(arc, i) in arcs"
@@ -110,6 +148,7 @@ onMounted(() => {
         </text>
       </g>
     </svg>
+    </div>
 
 
     <ul class="legend">
@@ -132,6 +171,9 @@ onMounted(() => {
 
 <style scoped>
 .donut-wrap {
+  position: relative; /* offsetParent for the peek measurement */
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -139,8 +181,41 @@ onMounted(() => {
   justify-content: center;
 }
 
-.donut-svg {
+/* Resting pose: zoomed + angled; hovering the chart brings it flat into view.
+   Zoom is applied to the svg's size (viewBox scales the vectors) rather than
+   transform: scale(), which would upsample a rasterized 3D layer into blur. */
+.donut-box {
   flex-shrink: 0;
+  width: var(--size);
+  height: var(--size);
+  translate: calc(var(--dx, 0px) * var(--donut-peek)) calc(var(--dy, 0px) * var(--donut-peek));
+  transform: var(--chart-tilt);
+  transform-origin: 50% 60%;
+  transition:
+    transform var(--motion-chart-focus),
+    translate var(--motion-chart-focus);
+}
+
+.donut-svg {
+  display: block;
+  width: calc(var(--size) * var(--donut-zoom));
+  height: calc(var(--size) * var(--donut-zoom));
+  margin: calc((1 - var(--donut-zoom)) * var(--size) / 2);
+  transition:
+    width var(--motion-chart-focus),
+    height var(--motion-chart-focus),
+    margin var(--motion-chart-focus);
+}
+
+.donut-wrap:hover .donut-box {
+  transform: none;
+  translate: 0 0;
+}
+
+.donut-wrap:hover .donut-svg {
+  width: var(--size);
+  height: var(--size);
+  margin: 0;
 }
 
 .arc-path {
@@ -173,6 +248,7 @@ onMounted(() => {
 }
 
 .legend {
+  position: relative; /* stays above the oversized donut */
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -216,9 +292,12 @@ onMounted(() => {
 }
 
 .legend-value {
+  min-width: 72px; /* fixed + right-aligned so the % column lines up across rows */
+  text-align: right;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 </style>

@@ -25,6 +25,11 @@
   /* ── Charts & data ────────────────────────────────────────────────────── */
   --motion-chart-draw:     1000ms var(--ease-standard); /* line/donut/bar/heatmap draw (JS mirror)   */
   --motion-chart-morph:    500ms var(--ease-standard); /* period-change path morph (JS mirror)      */
+  --motion-chart-focus:    700ms var(--ease-standard); /* tilted bar/donut flattening on hover (CSS)   */
+  --chart-tilt:            perspective(1100px) rotateX(26deg) rotateY(-14deg); /* resting pose of bar/donut charts      */
+  --donut-zoom:            2.2;  /* donut resting zoom: only a quarter peeks into the card                  */
+  --donut-peek:            1;    /* 1 = donut parked off the card's bottom-left at rest, 0 = in place        */
+  --chart-zoom:            1.25; /* resting zoom, applied to the svg's size (not transform: keeps vectors crisp) */
   --motion-chart-area:     1000ms cubic-bezier(0.7, 0, 0.7, 0.3);     /* chart area path opacity                   */
   --motion-chart-stagger:  100ms;                        /* per-slice delay in donut draw             */
   --motion-data-bar:       1000ms var(--ease-standard); /* inline table bar-fill width               */
@@ -86,6 +91,11 @@
     /* Read by JS via getMotion() — collapse so RAF/D3 animations snap immediately */
     --motion-chart-draw:    0ms;
     --motion-chart-morph:   0ms;
+    --motion-chart-focus:   0ms;
+    --chart-tilt:           none;
+    --chart-zoom:           1;
+    --donut-zoom:           1;
+    --donut-peek:           0;
     --motion-chart-stagger: 0ms;
   }
 
@@ -119,6 +129,11 @@ html[data-motion="reduced"] {
   --motion-mount-enter:  0ms;
   --motion-chart-draw:    0ms;
   --motion-chart-morph:   0ms;
+  --motion-chart-focus:   0ms;
+  --chart-tilt:           none;
+  --chart-zoom:           1;
+  --donut-zoom:           1;
+  --donut-peek:           0;
   --motion-chart-stagger: 0ms;
 }
 
@@ -131,4 +146,12 @@ html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
+}
+
+/* Settings → Chart style: Classic. Flattens the resting pose of bar/donut charts. */
+html[data-chart-style="classic"] {
+  --chart-tilt: none;
+  --chart-zoom: 1;
+  --donut-zoom: 1;
+  --donut-peek: 0;
 }

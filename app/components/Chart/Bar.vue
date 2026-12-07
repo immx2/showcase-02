@@ -106,6 +106,9 @@ const groupedBars = computed(() =>
   })),
 )
 
+// Hovering a legend item spotlights that series in the bars
+const activeKey = ref<string | null>(null)
+
 const legend = computed(() =>
   props.groups?.[0]?.values.map(v => ({ key: v.key, color: v.color })) ?? [],
 )
@@ -170,14 +173,22 @@ function onBarLeave() {
 
 <template>
   <div ref="containerRef" class="bar-chart-wrap">
-    <div v-if="isGrouped && legend.length" class="legend">
-      <span v-for="item in legend" :key="item.key" class="legend-item">
+    <div v-if="isGrouped && legend.length" class="legend" role="group" aria-label="Series">
+      <span
+        v-for="item in legend"
+        :key="item.key"
+        class="legend-item"
+        :class="{ active: activeKey === item.key }"
+        @mouseenter="activeKey = item.key"
+        @mouseleave="activeKey = null"
+      >
         <span class="legend-dot" :style="{ background: item.color }" />
         {{ item.key }}
       </span>
     </div>
 
-    <svg :width="cw" :height="props.height">
+    <div class="tilt" :style="{ '--chart-h': `${props.height}px` }">
+    <svg :width="cw" :height="props.height" :viewBox="`0 0 ${cw} ${props.height}`">
       <defs>
         <linearGradient
           v-for="(c, i) in gradientColors"
@@ -243,6 +254,7 @@ function onBarLeave() {
               :fill="fillFor(bar.color)"
               rx="3"
               class="bar-rect"
+              :class="{ dim: activeKey !== null && bar.key !== activeKey }"
               @mouseenter="onBarEnter(group.gx + bar.bx + bar.bw / 2, bar.by, group.label, bar.value, bar.key, bar.color)"
               @mouseleave="onBarLeave"
             />
@@ -250,6 +262,7 @@ function onBarLeave() {
         </template>
       </g>
     </svg>
+    </div>
 
   </div>
 </template>
@@ -263,6 +276,38 @@ function onBarLeave() {
 .bar-chart-wrap svg {
   max-width: 100%;
   display: block;
+}
+
+/* Resting pose: zoomed + angled; hovering the chart brings it flat into view.
+   The zoom is applied to the svg's *size* (viewBox scales the vectors), not via
+   transform: scale(), because a 3D-transformed layer is rasterized at its
+   natural size and a transform scale would then upsample it into blur.
+   The tilt sits on an inner element so hover is tracked on the stable wrapper. */
+.tilt {
+  display: flow-root; /* contain the svg's negative top margin so layout height stays put */
+  height: var(--chart-h);
+  transform: var(--chart-tilt);
+  transform-origin: 50% 70%;
+  transition: transform var(--motion-chart-focus);
+}
+
+.tilt svg {
+  width: calc(100% * var(--chart-zoom));
+  max-width: none;
+  height: auto;
+  margin: calc((1 - var(--chart-zoom)) * var(--chart-h) / 2) 0 0 calc((1 - var(--chart-zoom)) * 50%);
+  transition:
+    width var(--motion-chart-focus),
+    margin var(--motion-chart-focus);
+}
+
+.bar-chart-wrap:hover .tilt {
+  transform: none;
+}
+
+.bar-chart-wrap:hover .tilt svg {
+  width: 100%;
+  margin: 0;
 }
 
 .bar-chart-wrap :deep(.axis text) {
@@ -284,8 +329,9 @@ function onBarLeave() {
 }
 
 /* Spotlight the hovered bar */
-.bar-chart-wrap:has(.bar-rect:hover) .bar-rect:not(:hover) {
-  opacity: 0.4;
+.bar-chart-wrap:has(.bar-rect:hover) .bar-rect:not(:hover),
+.bar-rect.dim {
+  opacity: 0.35;
 }
 
 .grid-line {
@@ -301,23 +347,35 @@ function onBarLeave() {
   transition: y var(--motion-chart-draw);
 }
 
+/* One grouped control instead of separate pills */
 .legend {
-  display: flex;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: var(--space-2);
+  padding: 2px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
 }
 
 .legend-item {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: 2px 10px 2px 8px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 99px;
-  background: var(--color-surface-2);
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: calc(var(--radius-lg) - 2px);
   font-size: var(--text-xs);
   font-family: var(--font-mono);
   color: var(--color-text-muted);
+  cursor: default;
+  transition: background var(--motion-interactive), color var(--motion-interactive);
+}
+
+.legend-item:hover,
+.legend-item.active {
+  background: var(--color-active-bg);
+  color: var(--color-text);
 }
 
 .legend-dot {

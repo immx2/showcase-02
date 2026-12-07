@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Density, LiveIntervalMs } from '~/composables/useSettings'
+import type { ChartStyle, Density, LiveIntervalMs } from '~/composables/useSettings'
 
 const { settings, update, isOpen, close, toggle } = useSettings()
 const { isLive, toggleLive } = useDashboard()
@@ -37,6 +37,11 @@ const density = computed<Density>({
   set: v => update({ density: v }),
 })
 
+const chartStyle = computed<ChartStyle>({
+  get: () => settings.value.chartStyle,
+  set: v => update({ chartStyle: v }),
+})
+
 const reduceMotion = computed<boolean>({
   get: () => settings.value.reduceMotion,
   set: v => update({ reduceMotion: v }),
@@ -58,6 +63,10 @@ const THEME_OPTIONS = [
 const DENSITY_OPTIONS = [
   { value: 'comfortable' as const, label: 'Comfortable' },
   { value: 'compact' as const,     label: 'Compact' },
+]
+const CHART_STYLE_OPTIONS = [
+  { value: 'classic' as const,   label: 'Classic' },
+  { value: 'immersive' as const, label: 'Immersive' },
 ]
 const MOTION_OPTIONS = [
   { value: false, label: 'Full' },
@@ -107,6 +116,14 @@ const INTERVAL_OPTIONS = [
                   <span class="setting-desc">Row height in instance and volume tables</span>
                 </div>
                 <BaseSegmented v-model="density" :options="DENSITY_OPTIONS" label="Table density" />
+              </div>
+
+              <div class="setting-row">
+                <div class="setting-text">
+                  <span class="setting-name">Chart style</span>
+                  <span class="setting-desc">Immersive tilts bar and donut charts until hover</span>
+                </div>
+                <BaseSegmented v-model="chartStyle" :options="CHART_STYLE_OPTIONS" label="Chart style" />
               </div>
 
               <div class="setting-row">

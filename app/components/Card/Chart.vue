@@ -2,6 +2,8 @@
 defineProps<{
   title: string
   description?: string
+  /** Let content spill into the card padding (the card itself still clips). */
+  bleed?: boolean
 }>()
 </script>
 
@@ -12,7 +14,7 @@ defineProps<{
         <h3 class="chart-card-title">{{ title }}</h3>
         <span v-if="description" class="chart-card-desc">{{ description }}</span>
       </div>
-      <div class="chart-card-body">
+      <div class="chart-card-body" :class="{ bleed }">
         <slot />
       </div>
     </div>
@@ -68,5 +70,11 @@ defineProps<{
 .chart-card-body {
   flex: 1;
   min-height: 0;
+
+  /* Window for tilted/zoomed charts; the margin keeps hover outlines uncut */
+  overflow: clip;
+  overflow-clip-margin: 6px;
 }
+
+.chart-card-body.bleed { overflow: visible; }
 </style>
