@@ -40,7 +40,6 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - `useDashboard` — `'dashboard.period'` (`Period`), `'dashboard.isLive'` (`boolean`)
 - `useCommandPalette` — `'command-palette.isOpen'`
 - `useInstances` — `'instances'` (the live fleet) and `'instances.events'` (log entries from this session)
-- `useAppDrawer` — `'app-drawer'` discriminated union `{ type: 'instance' | 'volume'; item }` or `null`
 - `useInstancesView` — `'instances.view'` `'table' | 'rack'`
 - `useSidebar` — `'sidebar.isOpen'`
 - `useSettings` — `'settings'` (`density`, `reduceMotion`, `liveIntervalMs`, `chartStyle`; persisted to the `showcase-settings` cookie so SSR renders `html[data-density]` / `html[data-motion="reduced"]`) and `'settings.isOpen'`
@@ -49,6 +48,10 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - `useInstances()` — `instances`, `events`, `sledUsage`, `start(id)` / `stop(id)` / `reboot(id)`. Always read instances from here; `seedInstances` in `analytics.ts` is only the initial state
 - Actions are simulated with timers: `stopping` → `stopped`, `starting` → `running`
 - Sled CPU / memory are derived from the instances placed on each sled (capacity-weighted); only disk is static
+
+**URL state**:
+- `useAppDrawer()` derives the drawer from `?instance=` / `?volume=`; opening pushes a history entry, so Back closes it
+- `useQuerySync(name, ref, values, fallback)` binds a ref to a query parameter (omitted at the fallback). Call it from a page or a component inside one: `period` (dashboard), `view` / `project` / `sort` / `dir` (instances), `project` / `sort` / `dir` (storage)
 
 **Generic table composable**:
 - `useTableState<TItem, TSortKey>(source, options)` — shared sort + project-filter logic used internally by `useDashboard` (instances) and `useStorage` (volumes). Returns `{ selectedProject, sortKey, sortDir, filtered, toggleSort }`. Each call creates isolated `ref` state (not shared between callers).

@@ -12,6 +12,11 @@ const { instancesView, toggle: toggleView } = useInstancesView()
 
 useHead({ title: 'Instances · SaaS Cloud Console' })
 
+useQuerySync('view', instancesView, ['table', 'rack'], 'table')
+useQuerySync('project', selectedProject, ['all', 'infra', 'web', 'data'], 'all')
+useQuerySync('sort', sortKey, ['name', 'state', 'project', 'cpuCount', 'memGiB', 'cpuPct', 'memPct'], 'cpuPct')
+useQuerySync('dir', sortDir, ['asc', 'desc'], 'desc')
+
 useEventListener('keydown', (e: KeyboardEvent) => {
   const focused = document.activeElement
   const inInput = focused && (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA' || (focused as HTMLElement).isContentEditable)

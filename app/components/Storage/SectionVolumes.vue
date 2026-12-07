@@ -11,6 +11,10 @@ const props = defineProps<{
 
 const { selectedProject, sortKey, sortDir, filteredVolumes, toggleSort } = useStorage()
 const stagger = useStagger(props.baseIndex)
+
+useQuerySync('project', selectedProject, ['all', 'infra', 'web', 'data'], 'all')
+useQuerySync('sort', sortKey, ['name', 'state', 'type', 'sizeGib', 'usedGib', 'project', 'created'], 'name')
+useQuerySync('dir', sortDir, ['asc', 'desc'], 'asc')
 </script>
 
 <template>

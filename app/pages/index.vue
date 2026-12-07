@@ -3,6 +3,8 @@ const { period, isLive, toggleLive } = useDashboard()
 
 useHead({ title: 'SaaS Cloud Console' })
 
+useQuerySync('period', period, ['7d', '30d', '90d'], '30d')
+
 useEventListener('keydown', (e: KeyboardEvent) => {
   const focused = document.activeElement
   const inInput = focused && (focused.tagName === 'INPUT' || focused.tagName === 'TEXTAREA' || (focused as HTMLElement).isContentEditable)

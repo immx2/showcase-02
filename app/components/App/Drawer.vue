@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const { state, close } = useAppDrawer()
+// A linked drawer opens after hydration; the teleported panel is not server-rendered
+const isMounted = useIsMounted()
 
 const drawerLabel = computed(() => {
   if (!state.value) return ''
@@ -17,15 +19,15 @@ const headerStatus = computed(() => {
 </script>
 
 <template>
-  <BaseDrawer :open="!!state" :label="drawerLabel" @close="close()">
-    <template v-if="state">
+  <BaseDrawer :open="isMounted && !!state" :label="drawerLabel" @close="close()">
+    <template v-if="isMounted && state">
       <BaseDrawerHeader
         :title="state.item.name"
         :status="headerStatus"
         :project="state.item.project"
         @close="close()"
       />
-      <InstanceDrawerContent v-if="state.type === 'instance'" :item="state.item" />
+      <InstanceDrawerContent v-if="state.type === 'instance'" :key="state.item.id" :item="state.item" />
       <StorageDrawerContent  v-else-if="state.type === 'volume'" :item="state.item" />
     </template>
   </BaseDrawer>
