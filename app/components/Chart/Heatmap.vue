@@ -20,21 +20,23 @@ const dayLabels    = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'S
 const dayLabelsShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 const margin = { top: 4, right: 8, bottom: 24, left: 36 }
-const width = computed(() => Math.max(cw.value - margin.left - margin.right, 0))
+const width = computed(() => Math.max(Math.floor(cw.value) - margin.left - margin.right, 0))
 const height = computed(() => props.height - margin.top - margin.bottom)
 
 const xScale = computed(() =>
   d3.scaleBand<number>()
     .domain(d3.range(24))
     .range([0, width.value])
-    .padding(0.08),
+    .padding(0.08)
+    .round(true), // snap cells to whole pixels so edges stay crisp instead of anti-aliasing across two
 )
 
 const yScale = computed(() =>
   d3.scaleBand<number>()
     .domain(d3.range(7))
     .range([0, height.value])
-    .padding(0.08),
+    .padding(0.08)
+    .round(true),
 )
 
 const maxCount = computed(() => d3.max(props.data, d => d.count) ?? 1)
@@ -113,7 +115,7 @@ onMounted(() => {
       <span>More</span>
     </div>
 
-    <svg :width="cw" :height="props.height">
+    <svg :width="Math.floor(cw)" :height="props.height">
       <g :transform="`translate(${margin.left},${margin.top})`">
         <text
           v-for="(label, i) in dayLabelsShort"
