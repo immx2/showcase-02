@@ -164,7 +164,7 @@ const stateColors: Record<string, string> = {
 
 <template>
   <Teleport to="body">
-    <BaseScrim :open="isOpen" blur @close="close" />
+    <BaseScrim :open="isOpen" @close="close" />
     <div class="palette-positioner">
       <Transition name="palette">
         <div

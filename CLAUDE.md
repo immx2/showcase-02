@@ -83,7 +83,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 | `--z-tooltip` | 500 | tooltip (above panels) |
 | `--z-toast` | 600 | toast — always on top |
 
-**Scrim** — use `<BaseScrim :open="..." @close="...">` for all overlay scrims. Accepts `blur` prop (for palette) and `z` prop (string CSS value, e.g. `"var(--z-sidebar-scrim)"`) — defaults to `var(--z-scrim)` if omitted.
+**Scrim** — use `<BaseScrim :open="..." @close="...">` for all overlay scrims. No backdrop blur: a full-screen blur drops frames in animations above it. Accepts a `z` prop (string CSS value, e.g. `"var(--z-sidebar-scrim)"`) — defaults to `var(--z-scrim)` if omitted.
 
 ### D3 Charts
 - Use the single npm package `d3` with `import * as d3 from 'd3'` in chart components (no separate `d3-*` deps)
