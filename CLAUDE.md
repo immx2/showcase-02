@@ -95,6 +95,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 - Chart colors map semantically: chart-1 = CPU (green), chart-2 = memory (sky), chart-3 = disk (amber), chart-4 = network (violet)
 - Axis text uses `var(--font-mono)`
 - `ChartLine` supports `fullData`/`fullData2` props for the context minimap + D3 brushX
+- `ChartLine`'s plot bleeds to the card edges (needs `<CardChart bleed>`): y labels sit inside the plot, x ticks near the edges are dropped, legend and minimap stay inset. `ChartSkeletonLine` mirrors this layout
 
 ### Data
 - Infrastructure data lives in `app/data/analytics.ts`

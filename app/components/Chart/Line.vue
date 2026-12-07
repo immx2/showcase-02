@@ -23,7 +23,6 @@ const props = withDefaults(defineProps<{
   formatValue?: (v: number) => string
   formatTooltip?: (v: number) => string
   height?: number
-  marginLeft?: number
   /** When true, animate the lines drawing in on first render. */
   animate?: boolean
 }>(), {
@@ -34,7 +33,6 @@ const props = withDefaults(defineProps<{
   color: 'var(--chart-1)',
   color2: 'var(--chart-2)',
   height: 260,
-  marginLeft: 44,
   formatValue: (v: number) => `${v.toFixed(1)}%`,
   formatTooltip: undefined,
   animate: false,
@@ -47,6 +45,7 @@ const emit = defineEmits<{
 const containerRef  = ref<HTMLElement>()
 const xAxisRef      = ref<SVGGElement>()
 const yAxisRef      = ref<SVGGElement>()
+const gridRef       = ref<SVGGElement>()
 const ctxXAxisRef   = ref<SVGGElement>()
 const brushGroupRef = ref<SVGGElement>()
 // Refs to focus-chart path elements so we can update them imperatively during
@@ -69,15 +68,20 @@ const CTX_H   = 28 // context inner height
 const CTX_GAP = 10 // gap between focus x-axis and context chart
 const CTX_BOT = 20 // space for context x-axis
 
+// The plot bleeds to the card edges; labels and the minimap are inset by this much
+const CARD_PAD_X = 20 // mirrors BaseCard horizontal padding (--space-5)
+const X_TICK_EDGE = 28 // x ticks closer than this to an edge would be clipped
+
 const hasContext = computed(() => !!props.fullData?.length)
 
-const margin = computed(() => ({ top: 12, right: 16, bottom: 32, left: props.marginLeft }))
-const innerWidth  = computed(() => Math.max(cw.value - margin.value.left - margin.value.right, 0))
-const focusHeight = computed(() => props.height - margin.value.top - margin.value.bottom)
+const margin = { top: 18, bottom: 32 } // top fits the highest y label
+const innerWidth  = computed(() => cw.value)
+const ctxWidth    = computed(() => Math.max(cw.value - CARD_PAD_X * 2, 0))
+const focusHeight = computed(() => props.height - margin.top - margin.bottom)
 
 // Context group y-origin (inside same SVG)
 const ctxOriginY = computed(() =>
-  margin.value.top + focusHeight.value + margin.value.bottom + CTX_GAP,
+  margin.top + focusHeight.value + margin.bottom + CTX_GAP,
 )
 
 // Total SVG height
@@ -149,7 +153,7 @@ const focusYScale = computed(() => {
 const ctxXScale = computed(() =>
   d3.scaleTime()
     .domain(d3.extent(fullParsed.value, d => d.date) as [Date, Date])
-    .range([0, innerWidth.value]),
+    .range([0, ctxWidth.value]),
 )
 
 const ctxYScale = computed(() => {
@@ -190,7 +194,7 @@ const periodX1 = computed(() => {
 })
 const periodX2 = computed(() => {
   const last = parsed.value[parsed.value.length - 1]
-  return last ? ctxXScale.value(last.date) : innerWidth.value
+  return last ? ctxXScale.value(last.date) : ctxWidth.value
 })
 
 // Stable fingerprints so we do not watch D3 scale identities (new object every tick).
@@ -253,17 +257,17 @@ function scheduleChartUpdate(needsBrush: boolean) {
 const MIN_BRUSH_PX = 24
 
 function clampSelection([x0, x1]: [number, number]): [number, number] {
-  const w = innerWidth.value
+  const w = ctxWidth.value
   if (x1 - x0 >= MIN_BRUSH_PX) return [x0, x1]
   const start = Math.min(Math.max(x0, 0), Math.max(w - MIN_BRUSH_PX, 0))
   return [start, start + MIN_BRUSH_PX]
 }
 
 function initBrush() {
-  if (!brushGroupRef.value || !hasContext.value || innerWidth.value <= 0) return
+  if (!brushGroupRef.value || !hasContext.value || ctxWidth.value <= 0) return
 
   brushInstance = d3.brushX<unknown>()
-    .extent([[0, 0], [innerWidth.value, CTX_H]])
+    .extent([[0, 0], [ctxWidth.value, CTX_H]])
     .on('brush', (event: d3.D3BrushEvent<unknown>) => {
       // Ignore programmatic moves (sourceEvent is null)
       if (!event.sourceEvent || !event.selection) return
@@ -336,8 +340,8 @@ function applyPaths(range: [Date, Date] | null) {
     line2PathEl.value.setAttribute('d', buildLine(fp2, xs, ys, focusHeight.value))
     area2PathEl.value.setAttribute('d', buildArea(fp2, xs, ys, focusHeight.value))
   }
-  // The x-axis is cheap (text only) so it follows the drag. The y-axis clones grid
-  // lines (the dominant perf cost), so it only re-renders when its domain changes.
+  // The x-axis is cheap (text only) so it follows the drag. The y-axis and its grid
+  // lines only re-render when the domain changes.
   // The watcher calls renderAxes() once on 'end' to settle everything.
   renderXAxis(xs)
   if (ys.domain()[1] !== renderedYMax) renderYAxis(ys)
@@ -349,10 +353,14 @@ let renderedYMax = NaN
 
 function renderXAxis(scale: d3.ScaleTime<number, number>) {
   if (!xAxisRef.value) return
+  const ticks = scale.ticks(innerWidth.value > 500 ? 6 : 3).filter((d) => {
+    const x = scale(d)
+    return x >= X_TICK_EDGE && x <= innerWidth.value - X_TICK_EDGE
+  })
   d3.select(xAxisRef.value)
     .call(
       d3.axisBottom(scale)
-        .ticks(innerWidth.value > 500 ? 6 : 3)
+        .tickValues(ticks)
         .tickFormat(d => d3.timeFormat('%b %d')(d as Date))
         .tickSize(0)
         .tickPadding(10),
@@ -360,30 +368,28 @@ function renderXAxis(scale: d3.ScaleTime<number, number>) {
     .call(g => g.select('.domain').remove())
 }
 
+// Labels sit inside the plot, just above their grid line. Grid and labels are
+// separate groups so the grid paints under the series and the text over it.
 function renderYAxis(scale: d3.ScaleLinear<number, number>) {
-  if (!yAxisRef.value) return
+  if (!yAxisRef.value || !gridRef.value) return
   renderedYMax = scale.domain()[1]!
+  const ticks = scale.ticks(5)
+
+  d3.select(gridRef.value)
+    .selectAll<SVGLineElement, number>('line')
+    .data(ticks)
+    .join('line')
+    .attr('x2', innerWidth.value)
+    .attr('y1', d => scale(d))
+    .attr('y2', d => scale(d))
+
   d3.select(yAxisRef.value)
-    .call(
-      d3.axisLeft(scale)
-        .ticks(5)
-        .tickFormat(d => props.formatValue(d as number))
-        .tickSize(0)
-        .tickPadding(8),
-    )
-    .call(g => g.select('.domain').remove())
-    .call((g) => {
-      // Remove previously cloned grid lines before re-cloning to prevent
-      // accumulation across calls (D3's data join doesn't track these orphans).
-      g.selectAll('.grid-line').remove()
-      g.selectAll('.tick line')
-        .clone()
-        .classed('grid-line', true)
-        .attr('x2', innerWidth.value)
-        .attr('stroke', 'var(--color-border-subtle)')
-        .attr('stroke-opacity', 0.6)
-        .attr('stroke-dasharray', '2 4')
-    })
+    .selectAll<SVGTextElement, number>('text')
+    .data(ticks.filter(d => d > 0))
+    .join('text')
+    .attr('x', CARD_PAD_X)
+    .attr('y', d => scale(d) - 5)
+    .text(d => props.formatValue(d))
 }
 
 function renderAxes() {
@@ -543,7 +549,7 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
 </script>
 
 <template>
-  <div ref="containerRef" class="line-chart-wrap">
+  <div class="line-chart-wrap">
     <!-- Legend + brush reset -->
     <div class="chart-top-bar">
       <div v-if="seriesMeta" class="legend">
@@ -564,123 +570,126 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
       </Transition>
     </div>
 
-    <svg :width="cw" :height="totalSvgHeight">
-      <defs>
-        <clipPath :id="clipId">
-          <rect :width="innerWidth" :height="focusHeight" />
-        </clipPath>
-        <clipPath v-if="animate" :id="animClipId">
-          <!-- width starts at 0; animated imperatively by the draw-in RAF loop -->
-          <rect ref="animClipRectEl" width="0" :height="focusHeight" />
-        </clipPath>
-        <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" :stop-color="color" stop-opacity="0.18" />
-          <stop offset="100%" :stop-color="color" stop-opacity="0.01" />
-        </linearGradient>
-        <linearGradient v-if="data2" :id="gradient2Id" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" :stop-color="color2" stop-opacity="0.12" />
-          <stop offset="100%" :stop-color="color2" stop-opacity="0.01" />
-        </linearGradient>
-      </defs>
+    <div ref="containerRef" class="plot">
+      <svg :width="cw" :height="totalSvgHeight">
+        <defs>
+          <clipPath :id="clipId">
+            <rect :width="innerWidth" :height="focusHeight" />
+          </clipPath>
+          <clipPath v-if="animate" :id="animClipId">
+            <!-- width starts at 0; animated imperatively by the draw-in RAF loop -->
+            <rect ref="animClipRectEl" width="0" :height="focusHeight" />
+          </clipPath>
+          <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" :stop-color="color" stop-opacity="0.18" />
+            <stop offset="100%" :stop-color="color" stop-opacity="0.01" />
+          </linearGradient>
+          <linearGradient v-if="data2" :id="gradient2Id" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" :stop-color="color2" stop-opacity="0.12" />
+            <stop offset="100%" :stop-color="color2" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
 
-      <!-- ── Focus chart ── -->
-      <g :transform="`translate(${margin.left},${margin.top})`">
-        <g ref="yAxisRef" class="axis" />
-        <g ref="xAxisRef" class="axis" :transform="`translate(0,${focusHeight})`" />
+        <!-- ── Focus chart ── -->
+        <g :transform="`translate(0,${margin.top})`">
+          <g ref="gridRef" class="grid" />
+          <g ref="xAxisRef" class="axis" :transform="`translate(0,${focusHeight})`" />
 
-        <g :clip-path="`url(#${clipId})`">
-          <!-- Areas fade in separately so their opacity transition is independent -->
-          <path
-            ref="areaPathEl"
-            :d="areaPath"
-            :fill="`url(#${gradientId})`"
-            class="area-path"
-            :style="animate ? { opacity: areasVisible ? undefined : '0' } : undefined"
-          />
-          <template v-if="data2 && data2.length">
+          <g :clip-path="`url(#${clipId})`">
+            <!-- Areas fade in separately so their opacity transition is independent -->
             <path
-              ref="area2PathEl"
-              :d="area2Path"
-              :fill="`url(#${gradient2Id})`"
+              ref="areaPathEl"
+              :d="areaPath"
+              :fill="`url(#${gradientId})`"
               class="area-path"
               :style="animate ? { opacity: areasVisible ? undefined : '0' } : undefined"
             />
-          </template>
+            <template v-if="data2 && data2.length">
+              <path
+                ref="area2PathEl"
+                :d="area2Path"
+                :fill="`url(#${gradient2Id})`"
+                class="area-path"
+                :style="animate ? { opacity: areasVisible ? undefined : '0' } : undefined"
+              />
+            </template>
 
-          <!-- Lines revealed by the animated clip rect; stroke-dasharray untouched -->
-          <g :clip-path="animate ? `url(#${animClipId})` : undefined">
-            <path ref="linePathEl" :d="linePath" fill="none" :stroke="color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" class="line-path" />
-            <path
-              v-if="data2 && data2.length"
-              ref="line2PathEl"
-              :d="line2Path"
-              fill="none"
-              :stroke="color2"
-              stroke-width="2"
-              stroke-linejoin="round"
-              stroke-dasharray="4 3"
-              class="line-path"
-            />
+            <!-- Lines revealed by the animated clip rect; stroke-dasharray untouched -->
+            <g :clip-path="animate ? `url(#${animClipId})` : undefined">
+              <path ref="linePathEl" :d="linePath" fill="none" :stroke="color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" class="line-path" />
+              <path
+                v-if="data2 && data2.length"
+                ref="line2PathEl"
+                :d="line2Path"
+                fill="none"
+                :stroke="color2"
+                stroke-width="2"
+                stroke-linejoin="round"
+                stroke-dasharray="4 3"
+                class="line-path"
+              />
+            </g>
           </g>
-        </g>
 
-        <!-- Crosshair: guide line + haloed dots -->
-        <line
-          v-if="crosshair"
-          :x1="crosshair.x"
-          :x2="crosshair.x"
-          y1="0"
-          :y2="focusHeight"
-          class="crosshair-line"
-        />
-        <circle v-if="crosshair" :cx="crosshair.x" :cy="crosshair.y" r="8" :fill="color" class="crosshair-halo" />
-        <circle
-          v-if="crosshair"
-          :cx="crosshair.x"
-          :cy="crosshair.y"
-          r="3.5"
-          :fill="color"
-          stroke="var(--color-surface)"
-          stroke-width="2"
-        />
-        <template v-if="crosshair && crosshair.y2">
-          <circle :cx="crosshair.x" :cy="crosshair.y2" r="8" :fill="color2" class="crosshair-halo" />
+          <g ref="yAxisRef" class="axis y-labels" />
+
+          <!-- Crosshair: guide line + haloed dots -->
+          <line
+            v-if="crosshair"
+            :x1="crosshair.x"
+            :x2="crosshair.x"
+            y1="0"
+            :y2="focusHeight"
+            class="crosshair-line"
+          />
+          <circle v-if="crosshair" :cx="crosshair.x" :cy="crosshair.y" r="8" :fill="color" class="crosshair-halo" />
           <circle
+            v-if="crosshair"
             :cx="crosshair.x"
-            :cy="crosshair.y2"
+            :cy="crosshair.y"
             r="3.5"
-            :fill="color2"
+            :fill="color"
             stroke="var(--color-surface)"
             stroke-width="2"
           />
-        </template>
+          <template v-if="crosshair && crosshair.y2">
+            <circle :cx="crosshair.x" :cy="crosshair.y2" r="8" :fill="color2" class="crosshair-halo" />
+            <circle
+              :cx="crosshair.x"
+              :cy="crosshair.y2"
+              r="3.5"
+              :fill="color2"
+              stroke="var(--color-surface)"
+              stroke-width="2"
+            />
+          </template>
 
-        <rect
-          :width="innerWidth"
-          :height="focusHeight"
-          fill="transparent"
-          @mousemove="onMouseMove"
-          @mouseleave="onMouseLeave"
-        />
-      </g>
+          <rect
+            :width="innerWidth"
+            :height="focusHeight"
+            fill="transparent"
+            @mousemove="onMouseMove"
+            @mouseleave="onMouseLeave"
+          />
+        </g>
 
-      <!-- ── Context chart (minimap + brush) ── -->
-      <g
-        v-if="hasContext"
-        :transform="`translate(${margin.left},${ctxOriginY})`"
-      >
-        <!-- Context line(s) -->
-        <path :d="ctxLinePath" fill="none" :stroke="color" stroke-width="1" opacity="0.5" />
-        <path v-if="fullData2?.length" :d="ctxLine2Path" fill="none" :stroke="color2" stroke-width="1" opacity="0.4" />
+        <!-- ── Context chart (minimap + brush) ── -->
+        <g
+          v-if="hasContext"
+          :transform="`translate(${CARD_PAD_X},${ctxOriginY})`"
+        >
+          <!-- Context line(s) -->
+          <path :d="ctxLinePath" fill="none" :stroke="color" stroke-width="1" opacity="0.5" />
+          <path v-if="fullData2?.length" :d="ctxLine2Path" fill="none" :stroke="color2" stroke-width="1" opacity="0.4" />
 
-        <!-- Context x-axis -->
-        <g ref="ctxXAxisRef" class="axis ctx-axis" :transform="`translate(0,${CTX_H})`" />
+          <!-- Context x-axis -->
+          <g ref="ctxXAxisRef" class="axis ctx-axis" :transform="`translate(0,${CTX_H})`" />
 
-        <!-- Brush overlay -->
-        <g ref="brushGroupRef" class="brush-group" />
-      </g>
-    </svg>
-
+          <!-- Brush overlay -->
+          <g ref="brushGroupRef" class="brush-group" />
+        </g>
+      </svg>
+    </div>
   </div>
 </template>
 
@@ -692,6 +701,29 @@ function onMouseLeave() { crosshair.value = null; hideTip() }
 
 .line-chart-wrap svg {
   display: block;
+}
+
+/* Cancel the card padding so the plot runs edge to edge */
+.plot {
+  margin: 0 calc(-1 * var(--space-5));
+}
+
+.line-chart-wrap :deep(.grid line) {
+  stroke: var(--color-text-muted);
+  stroke-opacity: 0.22;
+  stroke-dasharray: 2 4;
+}
+
+/* Surface-colored outline keeps labels legible where a series crosses them */
+.y-labels {
+  pointer-events: none;
+}
+
+.line-chart-wrap :deep(.y-labels text) {
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 .line-chart-wrap :deep(.axis text) {

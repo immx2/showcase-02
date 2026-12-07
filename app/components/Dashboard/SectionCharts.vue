@@ -21,6 +21,7 @@ const brushDescription = computed(() => {
     title="CPU &amp; Memory Utilization"
     :description="brushDescription"
     v-bind="stagger(0)"
+    bleed
   >
     <MountSwap>
       <template #skeleton>

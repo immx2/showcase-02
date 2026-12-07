@@ -3,16 +3,16 @@
 const CTX_GAP = 10
 const CTX_H   = 28
 const CTX_BOT = 20
-const MARGIN_TOP    = 12
+const MARGIN_TOP    = 18
 const MARGIN_BOTTOM = 32
-const MARGIN_LEFT   = 44
 
 // height = focus chart height prop (same value passed to ChartLine)
 // showMinimap = true when ChartLine has fullData (adds CTX_GAP+CTX_H+CTX_BOT = 58px to SVG)
 const props = withDefaults(defineProps<{
   height?: number
   showMinimap?: boolean
-}>(), { height: 240, showMinimap: false })
+  showLegend?: boolean
+}>(), { height: 240, showMinimap: false, showLegend: true })
 
 // Total SVG height (matches ChartLine's totalSvgHeight)
 const svgHeight = computed(() =>
@@ -21,7 +21,7 @@ const svgHeight = computed(() =>
     : props.height,
 )
 
-// Y-axis ticks only span the focus inner height (same as ChartLine's focusHeight)
+// Grid lines only span the focus inner height (same as ChartLine's focusHeight)
 const focusInnerHeight = computed(() =>
   props.height - MARGIN_TOP - MARGIN_BOTTOM,
 )
@@ -31,7 +31,7 @@ const focusInnerHeight = computed(() =>
   <div class="skeleton-line">
     <!-- Top bar: mirrors .chart-top-bar (22px + --space-3 margin-bottom) -->
     <div class="skel-top-bar">
-      <div class="skel-legend">
+      <div v-if="showLegend" class="skel-legend">
         <div class="skel skel-legend-item" />
         <div class="skel skel-legend-item skel-legend-item-2" />
       </div>
@@ -39,39 +39,17 @@ const focusInnerHeight = computed(() =>
 
     <!-- SVG area: exact height match to ChartLine's totalSvgHeight -->
     <div class="skel-svg-area" :style="{ height: `${svgHeight}px` }">
-      <!-- Y-axis: left column, ticks span focusInnerHeight with top/bottom margin -->
+      <!-- Focus grid: edge to edge, with y-label stubs resting on the lines -->
       <div
-        class="skel-y-axis"
-        :style="{
-          paddingTop: `${MARGIN_TOP}px`,
-          paddingBottom: `${svgHeight - MARGIN_TOP - focusInnerHeight}px`,
-          width: `${MARGIN_LEFT}px`,
-        }"
+        class="skel-grid"
+        :style="{ marginTop: `${MARGIN_TOP}px`, height: `${focusInnerHeight}px` }"
       >
-        <div class="skel skel-tick" />
-        <div class="skel skel-tick skel-tick-2" />
-        <div class="skel skel-tick skel-tick-3" />
-        <div class="skel skel-tick skel-tick-4" />
-        <div class="skel skel-tick skel-tick-5" />
+        <div v-for="i in 5" :key="i" class="skel skel-grid-line">
+          <div v-if="i < 5" class="skel skel-tick" />
+        </div>
       </div>
 
-      <!-- Chart body: grid lines + context bar -->
-      <div class="skel-right">
-        <!-- Focus grid lines (span focusInnerHeight with top margin) -->
-        <div
-          class="skel-grid"
-          :style="{
-            marginTop: `${MARGIN_TOP}px`,
-            height: `${focusInnerHeight}px`,
-          }"
-        >
-          <div class="skel skel-grid-line" />
-          <div class="skel skel-grid-line skel-grid-2" />
-          <div class="skel skel-grid-line skel-grid-3" />
-          <div class="skel skel-grid-line skel-grid-4" />
-          <div class="skel skel-grid-line" />
-        </div>
-
+      <div class="skel-inset">
         <!-- X-axis label stubs (margin.bottom area) -->
         <div class="skel-x-axis" :style="{ height: `${MARGIN_BOTTOM}px` }">
           <div class="skel skel-x-label" />
@@ -121,7 +99,6 @@ const focusInnerHeight = computed(() =>
   margin-bottom: var(--space-3);
   display: flex;
   align-items: center;
-  justify-content: flex-end;
 }
 
 .skel-legend {
@@ -132,37 +109,20 @@ const focusInnerHeight = computed(() =>
 .skel-legend-item { width: 48px; height: 8px; }
 .skel-legend-item-2 { width: 36px; animation-delay: 0.15s; }
 
-/* ── SVG area ─────────────────────────────────────────────── */
+/* ── SVG area (bleeds like ChartLine's .plot) ─────────────── */
 
 .skel-svg-area {
   display: flex;
+  flex-direction: column;
   flex-shrink: 0;
+  margin: 0 calc(-1 * var(--space-5));
 }
 
-/* ── Y-axis ───────────────────────────────────────────────── */
-
-.skel-y-axis {
-  flex-shrink: 0;
+/* X-axis and minimap stay inside the card padding */
+.skel-inset {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-end;
-  box-sizing: border-box;
-}
-
-.skel-tick      { width: 28px; height: 8px; animation-delay: 0.05s; }
-.skel-tick-2    { width: 24px; animation-delay: 0.10s; }
-.skel-tick-3    { width: 28px; animation-delay: 0.15s; }
-.skel-tick-4    { width: 20px; animation-delay: 0.20s; }
-.skel-tick-5    { width: 26px; animation-delay: 0.08s; }
-
-/* ── Right column ─────────────────────────────────────────── */
-
-.skel-right {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+  padding: 0 var(--space-5);
 }
 
 /* ── Grid ─────────────────────────────────────────────────── */
@@ -174,10 +134,19 @@ const focusInnerHeight = computed(() =>
   flex-shrink: 0;
 }
 
-.skel-grid-line  { width: 100%; height: 1px; }
-.skel-grid-2     { animation-delay: 0.05s; }
-.skel-grid-3     { animation-delay: 0.10s; }
-.skel-grid-4     { animation-delay: 0.08s; }
+.skel-grid-line {
+  position: relative;
+  width: 100%;
+  height: 1px;
+}
+
+.skel-tick {
+  position: absolute;
+  left: var(--space-5);
+  bottom: 5px;
+  width: 28px;
+  height: 8px;
+}
 
 /* ── X-axis ───────────────────────────────────────────────── */
 

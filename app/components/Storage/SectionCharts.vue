@@ -13,10 +13,10 @@ const stagger = useStagger(props.baseIndex)
   <section class="chart-row">
     <CardStorageBreakdown v-bind="stagger(0)" />
 
-    <CardChart title="Capacity Growth" description="Total allocated storage · TiB" v-bind="stagger(1)">
+    <CardChart title="Capacity Growth" description="Total allocated storage · TiB" v-bind="stagger(1)" bleed>
       <MountSwap>
         <template #skeleton>
-          <BaseSkeleton height="240px" />
+          <ChartSkeletonLine :height="240" :show-legend="false" />
         </template>
         <ChartLine
           :data="storageLineSeries"
@@ -24,7 +24,6 @@ const stagger = useStagger(props.baseIndex)
           :format-value="(v: number) => formatGib(v, 0)"
           :format-tooltip="(v: number) => formatGib(v)"
           :height="240"
-          :margin-left="62"
           animate
         />
       </MountSwap>
