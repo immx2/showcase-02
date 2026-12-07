@@ -39,6 +39,7 @@ Showcase 02 is a portfolio piece. It shows UX thinking for technical users and s
 - KPI cards with trend indicators and animated counters
 - Instance table with multi-key sort and a project filter
 - Rack topology view with 6 sleds and 4 instances each, colored by state
+- An alerts menu on the overview that opens the affected instance or volume
 - Simulated start, stop, and reboot that update the table, rack, KPIs, and event log
 - Shareable URLs for the open drawer, filters, sort, view, and time period
 - Instance detail drawer. Open it from a table row, a rack chip, or the command palette.

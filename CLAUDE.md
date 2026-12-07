@@ -171,6 +171,9 @@ Two ways to trigger:
 
 Per-chart tooltip markup lives in `Chart/{Line,Bar,Heatmap,Donut}TooltipContent.vue`. Non-chart tooltips follow the same pattern: e.g. `Instance/TooltipContent.vue` (used by rack topology chips). Create a new `*TooltipContent.vue` alongside any new chart or UI surface rather than inlining HTML in the component.
 
+### Needs attention
+`Dashboard/Attention.vue` (`<DashboardAttention>`) is a quiet alert count in the dashboard header (hidden when there are none). Its popover lists faulted instances and volumes, then running instances at or above 90% CPU or memory; each entry opens its drawer. Keep it understated — no banners on first load.
+
 ### Instance actions
 Start runs immediately. Stop and Reboot ask for a second click inside the drawer.
 

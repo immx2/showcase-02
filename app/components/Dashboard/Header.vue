@@ -34,6 +34,8 @@ const periods: { value: Period; label: string }[] = [
       </p>
     </template>
 
+    <DashboardAttention />
+
     <TooltipTrigger content="Toggle live mode (L)">
     <button
       :class="['live-btn', 'ui-surface', { active: isLive }]"
