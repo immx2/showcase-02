@@ -55,16 +55,17 @@ const activeIndex = computed(() => Math.max(props.options.findIndex(o => o.value
 /* Sliding indicator driven by --active-index / --count */
 .segmented-md { height: 30px; }
 
+/* The gap around the highlight is a transparent border, not an offset: border
+   widths snap to whole device pixels, so it stays even at any display scale. */
 .segmented::before {
   content: '';
   position: absolute;
-  top: 3px;
-  bottom: 3px;
-  left: 3px;
-  width: calc((100% - 6px) / var(--count));
-  background: var(--color-active-bg);
-  border-radius: calc(var(--radius-md) - 2px);
-  transform: translateX(calc(var(--active-index) * 100%));
+  inset: 0 auto 0 0;
+  width: calc((100% - 6px) / var(--count) + 6px);
+  border: 3px solid transparent;
+  background: var(--color-active-bg) padding-box;
+  border-radius: calc(var(--radius-md) + 1px);
+  transform: translateX(calc(var(--active-index) * (100% - 6px)));
   transition: transform var(--motion-panel-enter);
   pointer-events: none;
 }
