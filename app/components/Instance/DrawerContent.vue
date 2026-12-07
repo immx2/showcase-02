@@ -1,19 +1,15 @@
 <script setup lang="ts">
-import { instanceSparklines, instanceMemSparklines, type Instance } from '~/data/analytics'
+import type { LogEvent } from '~/composables/useInstances'
+import { instanceSparklines, instanceMemSparklines, seedInstances, type Instance } from '~/data/analytics'
 
 const props = defineProps<{ item: Instance }>()
 
-const { close } = useAppDrawer()
 const { addToast } = useToast()
+const { events: runtimeEvents, start, stop, reboot } = useInstances()
 
-interface LogEvent {
-  time: string
-  message: string
-  level: 'info' | 'warning' | 'error'
-}
-
-const eventLog = computed<LogEvent[]>(() => {
-  const inst = props.item
+// History predates this session, so it comes from the seed rather than the live state
+const history = computed<LogEvent[]>(() => {
+  const inst = seedInstances.find(i => i.id === props.item.id) ?? props.item
   const events: LogEvent[] = []
 
   if (inst.state === 'faulted') {
@@ -68,26 +64,27 @@ function sshCopy() {
   )
 }
 
-function reboot() {
-  addToast(`Reboot queued for ${props.item.name}`, 'info')
-}
+const eventLog = computed(() => [...(runtimeEvents.value[props.item.id] ?? []), ...history.value])
 
-function stopInstance() {
-  addToast(`Stop requested for ${props.item.name}`, 'info')
-  close()
-}
+// Disruptive actions ask for a second click
+const pending = ref<'stop' | 'reboot' | null>(null)
 
-function startInstance() {
-  addToast(`Start requested for ${props.item.name}`, 'info')
-  close()
+function confirmPending() {
+  if (pending.value === 'stop') stop(props.item.id)
+  else if (pending.value === 'reboot') reboot(props.item.id)
+  pending.value = null
 }
 
 const canSSH   = computed(() => props.item.state === 'running')
 const canStop  = computed(() => props.item.state === 'running' || props.item.state === 'starting')
 const canStart = computed(() => props.item.state === 'stopped' || props.item.state === 'faulted')
+const isActive = computed(() => !canStart.value)
 
-const cpuSparkline = computed(() => instanceSparklines[props.item.id] ?? [])
-const memSparkline = computed(() => instanceMemSparklines[props.item.id] ?? [])
+// A state change (e.g. boot finishing) invalidates an unanswered confirmation
+watch(() => props.item.state, () => { pending.value = null })
+
+const cpuSparkline = computed(() => isActive.value ? instanceSparklines[props.item.id] ?? [] : Array<number>(20).fill(0))
+const memSparkline = computed(() => isActive.value ? instanceMemSparklines[props.item.id] ?? [] : Array<number>(20).fill(0))
 </script>
 
 <template>
@@ -115,7 +112,17 @@ const memSparkline = computed(() => instanceMemSparklines[props.item.id] ?? [])
       <div class="meta-row"><dt>Uptime</dt><dd>{{ item.uptime !== '—' ? item.uptime : 'Not running' }}</dd></div>
     </BaseDrawerMetaGrid>
 
-    <BaseDrawerActions>
+    <BaseDrawerActions v-if="pending" role="alertdialog" aria-label="Confirm action">
+      <p class="confirm-text">
+        {{ pending === 'stop' ? 'Stop' : 'Reboot' }} <strong>{{ item.name }}</strong>? Running processes will be interrupted.
+      </p>
+      <BaseButton variant="danger" @click="confirmPending">
+        Confirm {{ pending }}
+      </BaseButton>
+      <BaseButton @click="pending = null">Cancel</BaseButton>
+    </BaseDrawerActions>
+
+    <BaseDrawerActions v-else>
       <TooltipTrigger :content="canSSH ? 'Copy IP for SSH' : 'Instance must be running'">
       <BaseButton
         variant="primary"
@@ -129,8 +136,8 @@ const memSparkline = computed(() => instanceMemSparklines[props.item.id] ?? [])
         SSH
       </BaseButton>
       </TooltipTrigger>
-      <TooltipTrigger content="Queue a reboot">
-      <BaseButton :disabled="!canSSH" @click="reboot">
+      <TooltipTrigger content="Restart the instance">
+      <BaseButton :disabled="!canSSH" @click="pending = 'reboot'">
         <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <path d="M11 7A4 4 0 1 1 7 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
           <path d="M7 1l2 2-2 2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -138,13 +145,13 @@ const memSparkline = computed(() => instanceMemSparklines[props.item.id] ?? [])
         Reboot
       </BaseButton>
       </TooltipTrigger>
-      <BaseButton v-if="canStop" variant="danger" @click="stopInstance">
+      <BaseButton v-if="!canStart" variant="danger" :disabled="!canStop" @click="pending = 'stop'">
         <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <rect x="3" y="3" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.3"/>
         </svg>
         Stop
       </BaseButton>
-      <BaseButton v-if="canStart" @click="startInstance">
+      <BaseButton v-if="canStart" @click="start(item.id)">
         <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden="true">
           <path d="M4 2.5l7 4.5-7 4.5V2.5Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
         </svg>
@@ -155,3 +162,14 @@ const memSparkline = computed(() => instanceMemSparklines[props.item.id] ?? [])
     <BaseDrawerEventLog :events="eventLog" />
   </BaseDrawerBody>
 </template>
+
+<style scoped>
+.confirm-text {
+  width: 100%;
+  font-size: var(--text-xs);
+  font-family: var(--font-mono);
+  color: var(--color-text-muted);
+}
+
+.confirm-text strong { color: var(--color-text); }
+</style>

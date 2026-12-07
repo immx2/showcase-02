@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { instances, type Instance } from '~/data/analytics'
+import type { Instance } from '~/data/analytics'
 
 const { isOpen, initialQuery, close } = useCommandPalette()
 const { period, toggleLive } = useDashboard()
 const { openInstance } = useAppDrawer()
+const { instances } = useInstances()
 const { toggle: toggleView } = useInstancesView()
 const colorMode = useColorMode()
 const { open: openSettings } = useSettings()
@@ -82,7 +83,7 @@ const q = computed(() => query.value.toLowerCase().trim())
 
 const filteredInstances = computed(() => {
   if (!q.value || q.value === '?') return []
-  return instances.filter(i =>
+  return instances.value.filter(i =>
     i.name.toLowerCase().includes(q.value) ||
     i.ipv4.includes(q.value) ||
     i.project.includes(q.value) ||
@@ -157,6 +158,7 @@ const actionGroups = computed(() => {
 const stateColors: Record<string, string> = {
   running:  'var(--color-status-running)',
   starting: 'var(--color-status-starting)',
+  stopping: 'var(--color-status-starting)',
   stopped:  'var(--color-text-muted)',
   faulted:  'var(--color-status-faulted)',
 }

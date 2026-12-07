@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { instances, volumes } from '~/data/analytics'
+import { volumes } from '~/data/analytics'
 
 const { open: openPalette } = useCommandPalette()
 const { isOpen, close } = useSidebar()
+const { instances } = useInstances()
 
 useEventListener('keydown', (e: KeyboardEvent) => {
   if (e.key === 'Escape' && isOpen.value) close()

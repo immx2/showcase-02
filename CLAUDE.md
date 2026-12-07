@@ -22,13 +22,14 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 `useDashboard.ts` is the single source of truth. All components read from it via `useDashboard()` — no local state for anything shared. Data flows:
 - `period` → `filteredMetrics` → `cpuSeries` / `memSeries` / `kpis`
 - `isLive` / `toggleLive()` → `liveSamples` ticks every 3s, driving all reactive charts
+- `useInstances().instances` → KPIs, instance table, rack, `sledUsage` → `sledMultiBarData`
 - `selectedProject` + `sortKey` + `sortDir` → `filteredInstances` (instance table)
 - `toggleSort(key)` updates `sortKey` and flips `sortDir` if key matches
 - `sledMultiBarData` → grouped CPU/Mem/Disk bars per sled
 - `allCpuSeries` / `allMemSeries` → full 90-day window for `ChartLine` context/brush
 
 **Global singleton state** (module-level in `useDashboard.ts` — not SSR-safe, client-only):
-- `liveSamples` — `shallowRef` seeded from `metricSamples`; in live mode the same array is mutated in place (`shift`/`push`) and `triggerRef(liveSamples)` runs so dependents update without allocating a new buffer each tick
+- `liveSamples` — `shallowRef` seeded from `metricSamples`; in live mode values scroll through a fixed date window (the array is mutated in place, so dates never run past today) and `triggerRef(liveSamples)` runs so dependents update without allocating a new buffer each tick
 - `liveInterval` — non-reactive timer handle (`ReturnType<typeof setInterval>`), not exposed
 
 **Global singleton state** (module-level in composables — not SSR-safe, client-only):
@@ -38,10 +39,16 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 **Nuxt `useState` singletons** (SSR-safe, keyed):
 - `useDashboard` — `'dashboard.period'` (`Period`), `'dashboard.isLive'` (`boolean`)
 - `useCommandPalette` — `'command-palette.isOpen'`
+- `useInstances` — `'instances'` (the live fleet) and `'instances.events'` (log entries from this session)
 - `useAppDrawer` — `'app-drawer'` discriminated union `{ type: 'instance' | 'volume'; item }` or `null`
 - `useInstancesView` — `'instances.view'` `'table' | 'rack'`
 - `useSidebar` — `'sidebar.isOpen'`
 - `useSettings` — `'settings'` (`density`, `reduceMotion`, `liveIntervalMs`, `chartStyle`; persisted to the `showcase-settings` cookie so SSR renders `html[data-density]` / `html[data-motion="reduced"]`) and `'settings.isOpen'`
+
+**Instance fleet**:
+- `useInstances()` — `instances`, `events`, `sledUsage`, `start(id)` / `stop(id)` / `reboot(id)`. Always read instances from here; `seedInstances` in `analytics.ts` is only the initial state
+- Actions are simulated with timers: `stopping` → `stopped`, `starting` → `running`
+- Sled CPU / memory are derived from the instances placed on each sled (capacity-weighted); only disk is static
 
 **Generic table composable**:
 - `useTableState<TItem, TSortKey>(source, options)` — shared sort + project-filter logic used internally by `useDashboard` (instances) and `useStorage` (volumes). Returns `{ selectedProject, sortKey, sortDir, filtered, toggleSort }`. Each call creates isolated `ref` state (not shared between callers).
@@ -101,6 +108,7 @@ Dev server defaults to port 3002 (`devServer.port` in `nuxt.config.ts`; `npm run
 ### Data
 - Infrastructure data lives in `app/data/analytics.ts`
 - Static metrics and tables are deterministic (seeded PRNG mulberry32) — no randomness between renders for the initial dataset
+- Time series dates are relative: the 90-day window ends today. CPU / memory series end at the running fleet's actual average
 - **Live mode** adds bounded random drift to `liveSamples` every 3s (only while `isLive` is on)
 - 24 instances: 18 running, 2 starting, 3 stopped, 1 faulted (realistic production mix)
 - Each instance has a `sledId` distributing across 6 sleds (4 per sled)
@@ -160,14 +168,17 @@ Two ways to trigger:
 
 Per-chart tooltip markup lives in `Chart/{Line,Bar,Heatmap,Donut}TooltipContent.vue`. Non-chart tooltips follow the same pattern: e.g. `Instance/TooltipContent.vue` (used by rack topology chips). Create a new `*TooltipContent.vue` alongside any new chart or UI surface rather than inlining HTML in the component.
 
+### Instance actions
+Start runs immediately. Stop and Reboot ask for a second click inside the drawer.
+
 ### Instance detail drawer
 `App/Drawer.vue` (`<AppDrawer>`) is the single drawer shell; it renders `<InstanceDrawerContent>` or `<StorageDrawerContent>` based on `useAppDrawer` state. Opened by clicking a table row, clicking an instance chip in rack view, or selecting from the command palette.
 
 ### Rack topology view
-`Instance/RackTopology.vue` (`<InstanceRackTopology>`) reads `instances` + `sledUsage` from `analytics.ts`. Instances are grouped once into a module-level `Map<string, Instance[]>` (by `sledId`) so sled rows do not filter the full list per sled. Toggle between `instancesView = 'table' | 'rack'` in `index.vue` header controls. Keyboard shortcut `R`.
+`Instance/RackTopology.vue` (`<InstanceRackTopology>`) reads `instances` + `sledUsage` from `useInstances()`. Instances are grouped into a computed `Map<string, Instance[]>` (by `sledId`) so sled rows do not filter the full list per sled. Toggle between `instancesView = 'table' | 'rack'` in `index.vue` header controls. Keyboard shortcut `R`.
 
 ### Live mode
-`toggleLive()` from `useDashboard` starts/stops a `setInterval` that appends to `liveSamples`. All charts and KPIs update reactively. Keyboard shortcut `L`.
+`toggleLive()` from `useDashboard` starts/stops a `setInterval` that scrolls new values through `liveSamples`. All charts and KPIs update reactively. Keyboard shortcut `L`.
 
 ### Skeleton / mount swap
 `<MountSwap>` (`MountSwap.vue`) is the standard wrapper for any chart or content that needs a skeleton placeholder before the client is ready. It calls `useIsMounted()` internally and crossfades between the `#skeleton` slot and the default slot using a `<Transition mode="out-in">` (120ms leave, 200ms enter).
@@ -231,7 +242,7 @@ Subdirectory names are prepended to the component name: `Chart/Bar.vue` → `<Ch
 3. Add inside `<CardChart>` + `<MountSwap>` in the relevant `Section*` composite component (`DashboardSectionCharts`, `StorageSectionCharts`, etc.)
 
 ### Instance states
-Use `<StatusBadge :status="inst.state" />` anywhere you need to display instance health. States: `running` (pulsing green dot), `starting` (pulsing amber dot), `stopped` (static gray dot), `faulted` (static red dot).
+Use `<StatusBadge :status="inst.state" />` anywhere you need to display instance health. States: `running` (pulsing green dot), `starting` and `stopping` (pulsing amber dot), `stopped` (static gray dot), `faulted` (static red dot).
 
 ## Boundaries
 - This app is standalone — no shared code or styles from other repos

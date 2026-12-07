@@ -6,6 +6,9 @@ defineProps<{
   isLive: boolean
 }>()
 
+const { instances, sledUsage } = useInstances()
+const running = computed(() => instances.value.filter(i => i.state === 'running').length)
+
 const emit = defineEmits<{
   'update:period': [value: Period]
   'toggle-live': []
@@ -22,7 +25,7 @@ const periods: { value: Period; label: string }[] = [
   <BasePageHeader title="System Overview">
     <template #subtitle>
       <p class="dash-subtitle">
-        Rack 01 — 6 sleds · 24 instances ·
+        Rack 01 — {{ sledUsage.length }} sleds · {{ running }}/{{ instances.length }} instances running ·
         <span v-if="isLive" class="live-indicator" aria-live="polite">
           <span class="live-dot" aria-hidden="true" />
           Streaming live

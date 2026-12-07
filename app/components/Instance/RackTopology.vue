@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { instances, sledUsage } from '~/data/analytics'
 import type { Instance, SledUsage } from '~/data/analytics'
 import InstanceTooltipContent from './TooltipContent.vue'
 
-const instancesBySled = (() => {
+const { instances, sledUsage } = useInstances()
+
+const instancesBySled = computed(() => {
   const m = new Map<string, Instance[]>()
-  for (const inst of instances) {
+  for (const inst of instances.value) {
     const list = m.get(inst.sledId)
     if (list) list.push(inst)
     else m.set(inst.sledId, [inst])
   }
   return m
-})()
+})
 
 const emit = defineEmits<{
   'select-instance': [instance: Instance]
@@ -24,8 +25,8 @@ interface SledRow {
 }
 
 const sledRows = computed<SledRow[]>(() =>
-  sledUsage.map(s => {
-    const sledInsts = instancesBySled.get(s.sled) ?? []
+  sledUsage.value.map(s => {
+    const sledInsts = instancesBySled.value.get(s.sled) ?? []
     const level: SledRow['healthLevel'] =
       sledInsts.some(i => i.state === 'faulted') ? 'crit'
       : s.cpuPct >= 80 || s.memPct >= 88 ? 'warn'
@@ -34,8 +35,8 @@ const sledRows = computed<SledRow[]>(() =>
   }),
 )
 
-const totalRunning = computed(() => instances.filter(i => i.state === 'running').length)
-const totalFaulted = computed(() => instances.filter(i => i.state === 'faulted').length)
+const totalRunning = computed(() => instances.value.filter(i => i.state === 'running').length)
+const totalFaulted = computed(() => instances.value.filter(i => i.state === 'faulted').length)
 
 function abbreviate(name: string, max = 17): string {
   return name.length > max ? name.slice(0, max - 1) + '…' : name
@@ -428,6 +429,7 @@ function utilizationClass(pct: number): string {
 
 .chip-dot.running  { background: var(--color-status-running); }
 .chip-dot.starting { background: var(--color-status-starting); animation: pulse var(--motion-pulse-ui); }
+.chip-dot.stopping { background: var(--color-status-starting); animation: pulse var(--motion-pulse-ui); }
 .chip-dot.stopped  { background: var(--color-status-stopped); }
 .chip-dot.faulted  { background: var(--color-status-faulted); animation: pulse var(--motion-pulse-idle); }
 

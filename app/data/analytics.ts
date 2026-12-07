@@ -25,10 +25,16 @@ export interface MetricSample {
   diskIops: number // aggregate disk IOPS
 }
 
-function generateMetricSamples(): MetricSample[] {
+/** ISO date `daysAgo` days before today, so the 90-day window always ends today. */
+function isoDaysAgo(daysAgo: number): string {
+  const d = new Date()
+  d.setUTCDate(d.getUTCDate() - daysAgo)
+  return d.toISOString().split('T')[0]!
+}
+
+function generateMetricSamples(endCpu: number, endMem: number): MetricSample[] {
   const rng = mulberry32(7)
   const samples: MetricSample[] = []
-  const start = new Date(2025, 5, 7) // June 7 2025
 
   let baseCpu = 42
   let baseMem = 58
@@ -36,31 +42,32 @@ function generateMetricSamples(): MetricSample[] {
   let baseDisk = 8200
 
   for (let i = 0; i < 90; i++) {
-    const d = new Date(start)
-    d.setDate(d.getDate() + i)
-
     baseCpu = Math.min(92, Math.max(18, baseCpu + (rng() - 0.48) * 4))
     baseMem = Math.min(88, Math.max(32, baseMem + (rng() - 0.45) * 2.5))
     baseNet = Math.min(6.5, Math.max(0.4, baseNet + (rng() - 0.5) * 0.25))
     baseDisk = Math.min(24000, Math.max(3000, baseDisk + (rng() - 0.5) * 600))
 
     samples.push({
-      date: d.toISOString().split('T')[0]!,
-      cpu: Math.round(baseCpu * 10) / 10,
-      mem: Math.round(baseMem * 10) / 10,
+      date: isoDaysAgo(89 - i),
+      cpu: baseCpu,
+      mem: baseMem,
       netGbps: Math.round(baseNet * 100) / 100,
       diskIops: Math.round(baseDisk),
     })
   }
 
-  return samples
+  const cpuScale = endCpu / baseCpu
+  const memScale = endMem / baseMem
+  return samples.map(s => ({
+    ...s,
+    cpu: Math.round(s.cpu * cpuScale * 10) / 10,
+    mem: Math.round(s.mem * memScale * 10) / 10,
+  }))
 }
-
-export const metricSamples: MetricSample[] = generateMetricSamples()
 
 // ─── Instances ────────────────────────────────────────────────────────────
 
-export type InstanceState = 'running' | 'starting' | 'stopped' | 'faulted'
+export type InstanceState = 'running' | 'starting' | 'stopping' | 'stopped' | 'faulted'
 
 export interface Instance {
   id: string
@@ -76,7 +83,7 @@ export interface Instance {
   uptime: string
 }
 
-export const instances: Instance[] = [
+export const seedInstances: Instance[] = [
   { id: 'inst-4a8f2e1b', name: 'api-gateway-01',     state: 'running',  project: 'infra', sledId: 'sled-01', cpuCount: 8,  memGiB: 32,  cpuPct: 38,  memPct: 61, ipv4: '172.20.0.10', uptime: '42d 7h' },
   { id: 'inst-7c3d9f0a', name: 'api-gateway-02',     state: 'running',  project: 'infra', sledId: 'sled-01', cpuCount: 8,  memGiB: 32,  cpuPct: 41,  memPct: 58, ipv4: '172.20.0.11', uptime: '42d 7h' },
   { id: 'inst-b2e5c8d3', name: 'postgres-primary',   state: 'running',  project: 'data',  sledId: 'sled-01', cpuCount: 16, memGiB: 128, cpuPct: 72,  memPct: 84, ipv4: '172.20.1.20', uptime: '89d 3h' },
@@ -103,98 +110,81 @@ export const instances: Instance[] = [
   { id: 'inst-e2d4a8c5', name: 'worker-ml-01',       state: 'faulted',  project: 'data',  sledId: 'sled-06', cpuCount: 32, memGiB: 128, cpuPct: 0,   memPct: 0,  ipv4: '172.20.1.55', uptime: '—' },
 ]
 
-// ─── Per-instance sparklines (synthetic CPU history) ──────────────────────
+const running = seedInstances.filter(i => i.state === 'running')
+const fleetAverage = (key: 'cpuPct' | 'memPct') => running.reduce((s, i) => s + i[key], 0) / running.length
 
-function generateInstanceSparklines(): Record<string, number[]> {
+export const metricSamples: MetricSample[] = generateMetricSamples(fleetAverage('cpuPct'), fleetAverage('memPct'))
+
+// Load an instance settles at once running (stopped and faulted ones report 0 until then)
+const RESTART_LOAD: Record<string, { cpu: number; mem: number }> = {
+  'inst-e2d4a8c5': { cpu: 64, mem: 71 }, // worker-ml-01
+}
+
+export function nominalLoad(id: string): { cpu: number; mem: number } {
+  const seed = seedInstances.find(i => i.id === id)
+  if (seed?.state === 'running') return { cpu: seed.cpuPct, mem: seed.memPct }
+  return RESTART_LOAD[id] ?? { cpu: 22, mem: 41 }
+}
+
+// ─── Per-instance sparklines (synthetic CPU / memory history) ─────────────
+
+function generateSparklines(key: 'cpu' | 'mem', jitter: number, seedOffset: number): Record<string, number[]> {
   const result: Record<string, number[]> = {}
-  for (const inst of instances) {
-    if (inst.state === 'stopped' || inst.state === 'faulted') {
-      result[inst.id] = Array(20).fill(0)
-      continue
-    }
-    const rng = mulberry32(hashStr(inst.id))
-    const sparkline: number[] = []
-    let v = inst.cpuPct
-    for (let i = 0; i < 20; i++) {
-      v = Math.min(100, Math.max(0, v + (rng() - 0.5) * 14))
-      sparkline.push(Math.round(v))
-    }
-    result[inst.id] = sparkline
+  for (const inst of seedInstances) {
+    const rng = mulberry32(hashStr(inst.id) + seedOffset)
+    let v = nominalLoad(inst.id)[key]
+    result[inst.id] = Array.from({ length: 20 }, () => {
+      v = Math.min(100, Math.max(0, v + (rng() - 0.5) * jitter))
+      return Math.round(v)
+    })
   }
   return result
 }
 
-export const instanceSparklines: Record<string, number[]> = generateInstanceSparklines()
+export const instanceSparklines = generateSparklines('cpu', 14, 0)
+export const instanceMemSparklines = generateSparklines('mem', 7, 9973) // distinct seed from CPU
 
-function generateInstanceMemSparklines(): Record<string, number[]> {
-  const result: Record<string, number[]> = {}
-  for (const inst of instances) {
-    if (inst.state === 'stopped' || inst.state === 'faulted') {
-      result[inst.id] = Array(20).fill(0)
-      continue
-    }
-    const rng = mulberry32(hashStr(inst.id) + 9973) // distinct seed from CPU
-    const sparkline: number[] = []
-    let v = inst.memPct
-    for (let i = 0; i < 20; i++) {
-      v = Math.min(100, Math.max(0, v + (rng() - 0.5) * 7))
-      sparkline.push(Math.round(v))
-    }
-    result[inst.id] = sparkline
-  }
-  return result
-}
-
-export const instanceMemSparklines: Record<string, number[]> = generateInstanceMemSparklines()
-
-// ─── Sled utilization ─────────────────────────────────────────────────────
+// ─── Sleds ────────────────────────────────────────────────────────────────
 
 export interface SledUsage {
   sled: string
   cpuPct: number
   memPct: number
   diskPct: number
-  color: string
 }
 
-export const sledUsage: SledUsage[] = [
-  { sled: 'sled-01', cpuPct: 68, memPct: 74, diskPct: 42, color: 'var(--chart-1)' },
-  { sled: 'sled-02', cpuPct: 81, memPct: 62, diskPct: 38, color: 'var(--chart-2)' },
-  { sled: 'sled-03', cpuPct: 44, memPct: 55, diskPct: 61, color: 'var(--chart-3)' },
-  { sled: 'sled-04', cpuPct: 72, memPct: 88, diskPct: 35, color: 'var(--chart-4)' },
-  { sled: 'sled-05', cpuPct: 29, memPct: 41, diskPct: 28, color: 'var(--chart-5)' },
-  { sled: 'sled-06', cpuPct: 56, memPct: 63, diskPct: 54, color: 'var(--chart-6)' },
-]
-
-// ─── Per-sled metric time-series (90 days, aligned with metricSamples) ───────
-
-export interface SledMetricSample {
-  cpuPct: number
-  memPct: number
-  diskPct: number
+// CPU and memory are derived from the instances on each sled (see useInstances)
+export const sledDiskPct: Record<string, number> = {
+  'sled-01': 42,
+  'sled-02': 38,
+  'sled-03': 61,
+  'sled-04': 35,
+  'sled-05': 28,
+  'sled-06': 54,
 }
 
-function generateSledSeries(sled: SledUsage): SledMetricSample[] {
-  const rng = mulberry32(hashStr(sled.sled))
-  const samples: SledMetricSample[] = []
-  let cpu  = sled.cpuPct  * (0.78 + rng() * 0.18)
-  let mem  = sled.memPct  * (0.80 + rng() * 0.15)
-  let disk = sled.diskPct * (0.85 + rng() * 0.10)
-  for (let i = 0; i < 90; i++) {
-    cpu  = Math.min(99, Math.max(1, cpu  + (rng() - 0.48) * 5))
-    mem  = Math.min(99, Math.max(1, mem  + (rng() - 0.45) * 3))
-    disk = Math.min(99, Math.max(1, disk + (rng() - 0.49) * 1.5))
-    samples.push({
-      cpuPct:  Math.round(cpu  * 10) / 10,
-      memPct:  Math.round(mem  * 10) / 10,
-      diskPct: Math.round(disk * 10) / 10,
-    })
-  }
-  return samples
+// ─── Per-sled history, as multipliers of the current value (90 days, ends at 1) ──
+
+export interface SledDrift {
+  cpu: number
+  mem: number
+  disk: number
 }
 
-export const sledMetricSeries: Record<string, SledMetricSample[]> = Object.fromEntries(
-  sledUsage.map(s => [s.sled, generateSledSeries(s)]),
+function generateSledDrift(sled: string): SledDrift[] {
+  const rng = mulberry32(hashStr(sled))
+  let cpu = 1, mem = 1, disk = 1
+  const walk = Array.from({ length: 90 }, () => {
+    cpu  += (rng() - 0.5) * 0.06
+    mem  += (rng() - 0.5) * 0.03
+    disk += (rng() - 0.5) * 0.02
+    return { cpu, mem, disk }
+  })
+  return walk.map(w => ({ cpu: w.cpu / cpu, mem: w.mem / mem, disk: w.disk / disk }))
+}
+
+export const sledDrift: Record<string, SledDrift[]> = Object.fromEntries(
+  Object.keys(sledDiskPct).map(sled => [sled, generateSledDrift(sled)]),
 )
 
 // ─── Storage breakdown ────────────────────────────────────────────────────
@@ -225,16 +215,11 @@ function generateStorageHistory(): StorageSample[] {
   const samples: StorageSample[] = []
   let current = total * 0.80
   const dailyTarget = (total - current) / 90
-  const start = new Date(2025, 5, 7) // June 7 2025 — aligned with metricSamples
   for (let i = 0; i < 89; i++) {
     current = Math.min(total, current + dailyTarget * (0.3 + rng() * 1.4))
-    const d = new Date(start)
-    d.setDate(d.getDate() + i)
-    samples.push({ date: d.toISOString().split('T')[0]!, totalGib: Math.round(current) })
+    samples.push({ date: isoDaysAgo(89 - i), totalGib: Math.round(current) })
   }
-  const last = new Date(start)
-  last.setDate(last.getDate() + 89)
-  samples.push({ date: last.toISOString().split('T')[0]!, totalGib: total })
+  samples.push({ date: isoDaysAgo(0), totalGib: total })
   return samples
 }
 

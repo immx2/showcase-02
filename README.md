@@ -39,6 +39,7 @@ Showcase 02 is a portfolio piece. It shows UX thinking for technical users and s
 - KPI cards with trend indicators and animated counters
 - Instance table with multi-key sort and a project filter
 - Rack topology view with 6 sleds and 4 instances each, colored by state
+- Simulated start, stop, and reboot that update the table, rack, KPIs, and event log
 - Instance detail drawer. Open it from a table row, a rack chip, or the command palette.
 - Volume detail drawer. Open it from a row on the Storage page.
 - Storage page with capacity KPIs, a growth chart, and a sortable, filterable volume table
@@ -113,7 +114,7 @@ Open <http://localhost:3002>.
 
 ## Data
 
-The app has no backend. A seeded PRNG (`mulberry32`) generates all data. The values are the same on every render and in every environment.
+The app has no backend. A seeded PRNG (`mulberry32`) generates all data. The values are the same on every render and in every environment. The 90-day window always ends today.
 
 - 24 instances: 18 running, 2 starting, 3 stopped, and 1 faulted
 - 6 sleds with 4 instances each

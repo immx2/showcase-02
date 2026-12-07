@@ -44,7 +44,7 @@ function ariaSortAttr(key: SortKey | null): 'ascending' | 'descending' | 'none' 
 }
 
 function sparklineColor(state: Instance['state']): string {
-  if (state === 'starting') return 'var(--color-status-starting)'
+  if (state === 'starting' || state === 'stopping') return 'var(--color-status-starting)'
   return 'var(--chart-1)'
 }
 </script>

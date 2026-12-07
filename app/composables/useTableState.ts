@@ -12,7 +12,7 @@ export function useTableState<
   TItem extends { project: string; state: string },
   TSortKey extends string,
 >(
-  source: TItem[],
+  source: MaybeRefOrGetter<TItem[]>,
   options: {
     initialKey: TSortKey
     initialDir?: SortDir
@@ -36,8 +36,8 @@ export function useTableState<
 
   const filtered = computed<TItem[]>(() => {
     const rows = selectedProject.value === 'all'
-      ? source
-      : source.filter(item => item.project === selectedProject.value)
+      ? toValue(source)
+      : toValue(source).filter(item => item.project === selectedProject.value)
 
     return [...rows].sort((a, b) => {
       const dir = sortDir.value === 'asc' ? 1 : -1

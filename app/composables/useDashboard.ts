@@ -1,8 +1,6 @@
 import {
   metricSamples,
-  instances,
-  sledUsage,
-  sledMetricSeries,
+  sledDrift,
   storageBreakdown,
   storageHistory,
   heatmapData,
@@ -57,14 +55,15 @@ function prevSlice(metrics: MetricSample[], days: number): MetricSample[] {
 const STATE_ORDER: Record<InstanceState, number> = {
   faulted: 0,
   starting: 1,
-  running: 2,
-  stopped: 3,
+  stopping: 2,
+  running: 3,
+  stopped: 4,
 }
 
 // liveSamples and liveInterval are module-level intentionally:
 // - liveSamples uses shallowRef + triggerRef for in-place mutation (perf; useState can't replicate this)
 // - liveInterval is a non-reactive timer handle, not state
-const liveSamples = shallowRef<MetricSample[]>([...metricSamples])
+const liveSamples = shallowRef<MetricSample[]>(metricSamples.map(s => ({ ...s })))
 let liveInterval: ReturnType<typeof setInterval> | undefined
 
 export function useDashboard() {
@@ -72,6 +71,7 @@ export function useDashboard() {
   const period = useState<Period>('dashboard.period', () => '30d')
   const isLive = useState<boolean>('dashboard.isLive', () => false)
   const { settings } = useSettings()
+  const { instances, sledUsage } = useInstances()
 
   const {
     selectedProject,
@@ -98,17 +98,17 @@ export function useDashboard() {
       const newMem  = Math.min(92, Math.max(20,   last.mem     + (rng() - 0.45) * 3))
       const newNet  = Math.min(8,  Math.max(0.2,  last.netGbps + (rng() - 0.5)  * 0.3))
       const newDisk = Math.min(30000, Math.max(2000, last.diskIops + (rng() - 0.5) * 800))
-      const prevDate = new Date(last.date)
-      prevDate.setDate(prevDate.getDate() + 1)
-      const now = prevDate
-      if (buf.length >= 90) buf.shift()
-      buf.push({
-        date:     now.toISOString().split('T')[0]!,
+      // Values scroll through a fixed date window, so the axis never runs past today
+      for (let i = 0; i < buf.length - 1; i++) {
+        buf[i] = { ...buf[i + 1]!, date: buf[i]!.date }
+      }
+      buf[buf.length - 1] = {
+        date:     last.date,
         cpu:      Math.round(newCpu * 10) / 10,
         mem:      Math.round(newMem * 10) / 10,
         netGbps:  Math.round(newNet * 100) / 100,
         diskIops: Math.round(newDisk),
-      })
+      }
       triggerRef(liveSamples)
     }, settings.value.liveIntervalMs)
   }
@@ -137,20 +137,21 @@ export function useDashboard() {
     const cur = filteredMetrics.value
     const prev = previousMetrics.value
 
-    const runningNow = instances.filter(i => i.state === 'running').length
-    const runningPrev = runningNow - 2
+    const runningNow = instances.value.filter(i => i.state === 'running').length
+    const runningPrev = 16
 
     const n = cur.length
     let sumCpu = 0
     let sumNet = 0
-    const sparkRunningStyle: number[] = n ? new Array(n) : []
+    const sparkRunning: number[] = n ? new Array(n) : []
     const sparkCpu: number[] = n ? new Array(n) : []
     const sparkNet: number[] = n ? new Array(n) : []
     for (let i = 0; i < n; i++) {
       const d = cur[i]!
       sumCpu += d.cpu
       sumNet += d.netGbps
-      sparkRunningStyle[i] = 18 + Math.round(d.cpu / 14)
+      // Fleet grew from 16 to 18 mid-window; the last point is the current count
+      sparkRunning[i] = i === n - 1 ? runningNow : i < n / 2 ? runningPrev : 18
       sparkCpu[i] = d.cpu
       sparkNet[i] = d.netGbps
     }
@@ -181,7 +182,7 @@ export function useDashboard() {
         previousValue: runningPrev,
         format: 'number',
         trend: runningPrev ? ((runningNow - runningPrev) / runningPrev) * 100 : 0,
-        sparkline: sparkRunningStyle,
+        sparkline: sparkRunning,
       },
       {
         label: 'Avg CPU Util',
@@ -231,18 +232,18 @@ export function useDashboard() {
 
   const sledMultiBarData = computed<BarGroup[]>(() => {
     const days = PERIOD_DAYS[period.value]
-    return sledUsage.map(s => {
-      const series = sledMetricSeries[s.sled] ?? []
-      const window = series.slice(Math.max(0, series.length - days))
+    return sledUsage.value.map(s => {
+      const window = (sledDrift[s.sled] ?? []).slice(-days)
       const n = window.length || 1
-      let sumCpu = 0, sumMem = 0, sumDisk = 0
-      for (const d of window) { sumCpu += d.cpuPct; sumMem += d.memPct; sumDisk += d.diskPct }
+      let cpu = 0, mem = 0, disk = 0
+      for (const d of window) { cpu += d.cpu; mem += d.mem; disk += d.disk }
+      const average = (current: number, sum: number) => Math.min(100, Math.round(current * sum / n * 10) / 10)
       return {
         label: s.sled,
         values: [
-          { key: 'CPU',  value: Math.round(sumCpu  / n * 10) / 10, color: 'var(--chart-1)' },
-          { key: 'Mem',  value: Math.round(sumMem  / n * 10) / 10, color: 'var(--chart-2)' },
-          { key: 'Disk', value: Math.round(sumDisk / n * 10) / 10, color: 'var(--chart-3)' },
+          { key: 'CPU',  value: average(s.cpuPct, cpu),   color: 'var(--chart-1)' },
+          { key: 'Mem',  value: average(s.memPct, mem),   color: 'var(--chart-2)' },
+          { key: 'Disk', value: average(s.diskPct, disk), color: 'var(--chart-3)' },
         ],
       }
     })
