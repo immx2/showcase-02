@@ -21,35 +21,31 @@ html {
   overflow: hidden;
 }
 
-/* Scrollbars follow color mode (Firefox: scrollbar-color; WebKit: pseudo-elements;
-   Chromium/Safari: color-scheme hints the UA scrollbar) */
+/* Thin scrollbars that follow color mode. scrollbar-width isn't inherited, so it
+   goes on every element; the pseudo-elements only cover engines without it. */
 html {
   color-scheme: light;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border) var(--color-bg);
+  scrollbar-color: var(--color-border) transparent;
 }
 
 html[data-color-mode="dark"] {
   color-scheme: dark;
 }
 
-*::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+* {
+  scrollbar-width: thin;
 }
 
-*::-webkit-scrollbar-track {
-  background: var(--color-bg);
-}
+@supports not (scrollbar-width: thin) {
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
 
-*::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: 99px;
-  border: 2px solid var(--color-bg);
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background: var(--color-text-muted);
+  *::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 99px;
+  }
 }
 
 body {
